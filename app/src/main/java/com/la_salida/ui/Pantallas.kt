@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -42,7 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.la_salida.datos.Atribucion
 import com.la_salida.datos.Hallazgo
 import com.la_salida.datos.Nivel
-import com.la_salida.datos.PoolSemilla
+import com.la_salida.datos.EstadoVigilado
 
 // Un color por nivel. Tres, no un degradado: el nivel es una decisión, no una
 // temperatura.
@@ -64,10 +65,13 @@ fun PantallaSalida(
     onCerrarPool: () -> Unit,
     onCambiarPosicion: (Double) -> Unit,
     onAlternarVigilado: (String) -> Unit,
+    onAbrirToken: (String) -> Unit,
+    onCambiarFuente: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         CampoPosicion(estado.posicionUsd, idioma, onCambiarPosicion)
+        CampoToken(idioma, onAbrirToken)
 
         estado.error?.let {
             Spacer(Modifier.height(8.dp))
@@ -91,16 +95,20 @@ fun PantallaSalida(
         Spacer(Modifier.height(12.dp))
 
         when {
-            estado.cargandoSemilla -> Cargando()
+            estado.poolAbierto != null && estado.cargandoLectura -> Cargando()
             estado.poolAbierto != null -> DetalleDelPool(estado, idioma, onCerrarPool)
-            else -> ListaDePools(
-                pools = estado.semilla,
-                vigilados = estado.vigilados,
-                idioma = idioma,
-                atribucion = estado.atribucion,
-                onAbrir = onAbrirPool,
-                onAlternarVigilado = onAlternarVigilado,
-            )
+            estado.cargandoLista -> Cargando()
+            else -> {
+                SelectorDeFuente(estado.fuente, idioma, onCambiarFuente)
+                ListaDePools(
+                    pools = estado.lista,
+                    vigilados = estado.vigilados,
+                    idioma = idioma,
+                    atribucion = estado.atribucion,
+                    onAbrir = onAbrirPool,
+                    onAlternarVigilado = onAlternarVigilado,
+                )
+            }
         }
     }
 }
@@ -132,7 +140,7 @@ private fun CampoPosicion(
 
 @Composable
 private fun ListaDePools(
-    pools: List<PoolSemilla>,
+    pools: List<EstadoVigilado>,
     vigilados: List<String>,
     idioma: Idioma,
     atribucion: Atribucion?,
@@ -152,6 +160,10 @@ private fun ListaDePools(
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(pools, key = { it.direccion }) { pool ->
             val vigilado = vigilados.contains(pool.direccion)
+            // El hallazgo que manda, para poder decir en la fila POR QUÉ está en
+            // ese nivel. Una lista de semáforos sin motivo obliga a abrir cada
+            // pool para saber cuál mirar primero.
+            val razon = pool.hallazgos.firstOrNull { it.nivel == pool.nivel && it.nivel != Nivel.INFO }
             Card(
                 onClick = { onAbrir(pool.direccion) },
                 modifier = Modifier.fillMaxWidth(),
@@ -162,15 +174,23 @@ private fun ListaDePools(
                     Modifier.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                    Surface(
+                        color = colorDe(pool.nivel),
+                        shape = RoundedCornerShape(2.dp),
+                        modifier = Modifier.height(32.dp).width(4.dp),
+                    ) { Text("") }
+                    Column(Modifier.weight(1f).padding(start = 10.dp, top = 8.dp, bottom = 8.dp)) {
                         Text(
                             pool.nombre ?: pool.direccion.take(12),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Medium,
                         )
-                        pool.dex?.let {
-                            Text(it, style = MaterialTheme.typography.bodySmall, color = NEUTRO)
-                        }
+                        Text(
+                            razon?.let { Textos.enUnaLinea(it.id, idioma) }
+                                ?: Textos.nivel(pool.nivel, idioma),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (pool.nivel == Nivel.INFO) NEUTRO else colorDe(pool.nivel),
+                        )
                     }
                     Checkbox(
                         checked = vigilado,
@@ -181,6 +201,60 @@ private fun ListaDePools(
         }
 
         item { RenglonDeAtribucion(atribucion) }
+    }
+}
+
+/**
+ * Pegar una dirección de token.
+ *
+ * Hace falta aunque haya lista: quien prueba la app llega con un token concreto
+ * en la cabeza, no con ganas de mirar lo que esté en tendencia.
+ */
+@Composable
+private fun CampoToken(idioma: Idioma, onAbrirToken: (String) -> Unit) {
+    var texto by remember { mutableStateOf("") }
+    OutlinedTextField(
+        value = texto,
+        onValueChange = { texto = it },
+        label = {
+            Text(
+                if (idioma == Idioma.ES) "O pega la dirección de un token"
+                else "Or paste a token address",
+            )
+        },
+        singleLine = true,
+        trailingIcon = {
+            if (texto.isNotBlank()) {
+                TextButton(onClick = { onAbrirToken(texto) }) {
+                    Text(if (idioma == Idioma.ES) "Ver" else "Check")
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    )
+}
+
+/** De dónde sale la lista: lo que se mueve hoy, o lo que acaba de nacer. */
+@Composable
+private fun SelectorDeFuente(
+    fuente: String,
+    idioma: Idioma,
+    onCambiarFuente: (String) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        for ((clave, etiqueta) in listOf(
+            "trending" to if (idioma == Idioma.ES) "En movimiento" else "Moving",
+            "nuevos" to if (idioma == Idioma.ES) "Recién creados" else "Just created",
+        )) {
+            TextButton(onClick = { onCambiarFuente(clave) }) {
+                Text(
+                    etiqueta,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (fuente == clave) FontWeight.Bold else FontWeight.Normal,
+                    color = if (fuente == clave) MaterialTheme.colorScheme.onSurface else NEUTRO,
+                )
+            }
+        }
     }
 }
 

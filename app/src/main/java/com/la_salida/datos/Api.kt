@@ -21,20 +21,6 @@ class Api(private val base: String = BuildConfig.PROXY_URL) {
 
     class ApiException(mensaje: String, val codigo: Int? = null) : IOException(mensaje)
 
-    suspend fun semilla(): List<PoolSemilla> = withContext(Dispatchers.IO) {
-        val raiz = obtener("/v1/semilla")
-        val arreglo = raiz.optJSONArray("pools") ?: JSONArray()
-        (0 until arreglo.length()).map { i ->
-            val o = arreglo.getJSONObject(i)
-            PoolSemilla(
-                direccion = o.getString("poolAddress"),
-                nombre = o.optStringOrNull("name"),
-                dex = o.optStringOrNull("dex"),
-                tokenBase = o.optStringOrNull("baseToken"),
-            )
-        }
-    }
-
     suspend fun lecturaPorPool(pool: String, posicionUsd: Double?): LecturaDeSalida =
         withContext(Dispatchers.IO) {
             val ruta = buildString {
@@ -107,27 +93,53 @@ class Api(private val base: String = BuildConfig.PROXY_URL) {
             val o = obtener(
                 "/v1/vigilancia?network=solana&pools=${codificar(pools.joinToString(","))}$tamano",
             )
-            val arreglo = o.optJSONArray("pools") ?: JSONArray()
-            (0 until arreglo.length()).map { i ->
-                val e = arreglo.getJSONObject(i)
-                val p = e.optJSONObject("pool")
-                val hs = e.optJSONArray("hallazgos") ?: JSONArray()
-                val fs = e.optJSONArray("faltantes") ?: JSONArray()
-                EstadoVigilado(
-                    direccion = p?.optString("address") ?: "",
-                    nombre = p?.optStringOrNull("name"),
-                    nivel = Nivel.de(e.optStringOrNull("nivel")),
-                    hallazgos = (0 until hs.length()).map { k ->
-                        val h = hs.getJSONObject(k)
-                        HallazgoBreve(h.optString("id"), Nivel.de(h.optStringOrNull("level")))
-                    },
-                    faltantes = (0 until fs.length()).map { k ->
-                        val f = fs.getJSONObject(k)
-                        Faltante(f.optString("id"), f.optString("razon"))
-                    },
-                )
-            }
+            aEstados(o)
         }
+
+    /**
+     * Qué mirar hoy, con el nivel de cada pool ya calculado.
+     *
+     * No es la semilla. La semilla está congelada para que el poller tenga
+     * historia; esta lista se consulta en vivo, porque una lista de pools de
+     * hace días es una lista de pools que ya murieron, y una pantalla donde
+     * todas las filas están en alarma no deja nada que decidir.
+     */
+    suspend fun lista(fuente: String, posicionUsd: Double?): Pair<List<EstadoVigilado>, Atribucion?> =
+        withContext(Dispatchers.IO) {
+            val tamano = posicionUsd?.let { "&size=$it" } ?: ""
+            val o = obtener("/v1/lista?network=solana&fuente=${codificar(fuente)}$tamano")
+            aEstados(o) to aAtribucion(o.optJSONObject("atribucion"))
+        }
+
+    /**
+     * El mismo parseo para la lista y para la vigilancia.
+     *
+     * Uno y no dos a propósito: las dos rutas devuelven la misma forma, y dos
+     * parseos que se van separando es la clase de cosa que se descubre el día
+     * de la demo.
+     */
+    private fun aEstados(o: JSONObject): List<EstadoVigilado> {
+        val arreglo = o.optJSONArray("pools") ?: JSONArray()
+        return (0 until arreglo.length()).map { i ->
+            val e = arreglo.getJSONObject(i)
+            val p = e.optJSONObject("pool")
+            val hs = e.optJSONArray("hallazgos") ?: JSONArray()
+            val fs = e.optJSONArray("faltantes") ?: JSONArray()
+            EstadoVigilado(
+                direccion = p?.optString("address") ?: "",
+                nombre = p?.optStringOrNull("name"),
+                nivel = Nivel.de(e.optStringOrNull("nivel")),
+                hallazgos = (0 until hs.length()).map { k ->
+                    val h = hs.getJSONObject(k)
+                    HallazgoBreve(h.optString("id"), Nivel.de(h.optStringOrNull("level")))
+                },
+                faltantes = (0 until fs.length()).map { k ->
+                    val f = fs.getJSONObject(k)
+                    Faltante(f.optString("id"), f.optString("razon"))
+                },
+            )
+        }
+    }
 
     /** Dice si el proxy está vivo, si tiene llave Analyst y a quién atribuir. */
     suspend fun salud(): Salud = withContext(Dispatchers.IO) {

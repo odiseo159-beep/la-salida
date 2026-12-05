@@ -23,7 +23,7 @@ import com.la_salida.datos.Api
 import com.la_salida.datos.LecturaDeSalida
 import com.la_salida.aviso.Memoria
 import com.la_salida.aviso.VigilanteWorker
-import com.la_salida.datos.PoolSemilla
+import com.la_salida.datos.EstadoVigilado
 import com.la_salida.datos.Salud
 import com.la_salida.datos.Atribucion
 import kotlinx.coroutines.launch
@@ -39,8 +39,10 @@ data class WalletUiState(
 
 /** El estado de las lecturas de salida, aparte del estado de la billetera. */
 data class SalidaUiState(
-    val semilla: List<PoolSemilla> = emptyList(),
-    val cargandoSemilla: Boolean = false,
+    /** Qué mirar hoy, con el nivel de cada pool. Se consulta en vivo. */
+    val lista: List<EstadoVigilado> = emptyList(),
+    val fuente: String = "trending",
+    val cargandoLista: Boolean = false,
     val poolAbierto: String? = null,
     val lectura: LecturaDeSalida? = null,
     val cargandoLectura: Boolean = false,
@@ -93,7 +95,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             .launchIn(viewModelScope)
         viewModelScope.launch { seekerConnect.restore() }
-        cargarSemilla()
+        cargarLista()
     }
 
     /**
@@ -115,25 +117,73 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun cargarSemilla() = viewModelScope.launch {
-        _salida.update { it.copy(cargandoSemilla = true, error = null) }
+    /**
+     * Carga qué mirar hoy.
+     *
+     * En vivo, no de la semilla: la semilla está congelada para que el poller
+     * tenga historia, y a los dos días es una lista de pools que ya murieron.
+     * La respuesta trae el nivel de cada pool, así que la lista ya discrimina
+     * sin abrir nada.
+     */
+    fun cargarLista(fuente: String = _salida.value.fuente) = viewModelScope.launch {
+        _salida.update { it.copy(cargandoLista = true, fuente = fuente, error = null) }
         try {
             // La salud se consulta a la vez para poder decir, en la propia
             // pantalla, qué no se va a poder mirar y por qué.
             val salud = runCatching { api.salud() }
                 .getOrElse { Salud(llaveAnalyst = true, falta = emptyList(), atribucion = null) }
+            val (pools, atribucion) = api.lista(fuente, _salida.value.posicionUsd)
             _salida.update {
                 it.copy(
-                    semilla = api.semilla(),
-                    cargandoSemilla = false,
+                    lista = pools,
+                    cargandoLista = false,
                     llaveAnalyst = salud.llaveAnalyst,
                     sinLlaveFalta = salud.falta,
-                    atribucion = salud.atribucion,
+                    atribucion = atribucion ?: salud.atribucion,
                 )
             }
         } catch (e: Exception) {
             _salida.update {
-                it.copy(cargandoSemilla = false, error = e.message ?: "No se pudo hablar con el proxy.")
+                it.copy(cargandoLista = false, error = e.message ?: "No se pudo hablar con el proxy.")
+            }
+        }
+    }
+
+    /**
+     * Lee la salida de un token pegado a mano.
+     *
+     * Hace falta aunque haya lista: quien prueba la app llega con un token
+     * concreto en la cabeza, no con ganas de mirar lo que esté en tendencia.
+     * El proxy elige el pool más profundo del token, que es por donde saldrías
+     * de verdad.
+     */
+    fun abrirToken(token: String) = viewModelScope.launch {
+        val limpio = token.trim()
+        if (limpio.length < 32) {
+            _salida.update { it.copy(error = "Esa no parece una dirección de token de Solana.") }
+            return@launch
+        }
+        _salida.update {
+            it.copy(poolAbierto = limpio, cargandoLectura = true, lectura = null, error = null)
+        }
+        try {
+            val lectura = api.lecturaPorToken(limpio, _salida.value.posicionUsd)
+            // El pool abierto pasa a ser el que el proxy eligió, no el token:
+            // así marcarlo para vigilar guarda el pool, que es lo que se vigila.
+            _salida.update {
+                it.copy(
+                    lectura = lectura,
+                    poolAbierto = lectura.pool.direccion,
+                    cargandoLectura = false,
+                )
+            }
+        } catch (e: Exception) {
+            _salida.update {
+                it.copy(
+                    cargandoLectura = false,
+                    poolAbierto = null,
+                    error = e.message ?: "No se pudo leer ese token.",
+                )
             }
         }
     }
@@ -236,9 +286,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // La revisión en segundo plano usa el mismo tamaño: si no, te avisaría
         // de una salida que no es la tuya.
         Memoria(getApplication()).posicionUsd = usd
-        // Si hay un pool abierto, la lectura se recalcula con el nuevo tamaño:
-        // el porcentaje del pool que representa tu salida depende de esto.
-        _salida.value.poolAbierto?.let { abrirPool(it) }
+        // La lectura y la lista se recalculan con el nuevo tamaño: el
+        // porcentaje del pool que representa tu salida depende de esto, y es
+        // justo el hallazgo que más cambia de nivel.
+        val abierto = _salida.value.poolAbierto
+        if (abierto != null) abrirPool(abierto) else cargarLista()
     }
 
     /**

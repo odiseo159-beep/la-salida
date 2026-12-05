@@ -110,10 +110,3 @@ data class HallazgoBreve(val id: String, val nivel: Nivel)
  */
 enum class RazonDeAviso { PRIMERA_REVISION, SUBIO_DE_NIVEL, HALLAZGO_NUEVO }
 
-/** Un pool del conjunto semilla, para la lista de entrada. */
-data class PoolSemilla(
-    val direccion: String,
-    val nombre: String?,
-    val dex: String?,
-    val tokenBase: String?,
-)

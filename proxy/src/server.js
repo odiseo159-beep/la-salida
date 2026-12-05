@@ -10,7 +10,7 @@
 import { createServer } from "node:http";
 import * as cg from "./cg.js";
 import { lecturaDeSalida, UMBRALES } from "./exit.js";
-import { vigilar } from "./vigilancia.js";
+import { FUENTES_DE_LISTA, listaDeHoy, vigilar } from "./vigilancia.js";
 import { leerSemilla } from "./semilla.js";
 import { arrancarPoller } from "./poller.js";
 import * as watchlist from "./watchlist.js";
@@ -169,6 +169,23 @@ const rutas = {
     const r = await watchlist.guardar(cuerpo);
     if (!r.ok) return malaPeticion(res, r.error);
     json(res, 200, { guardado: true, pools: r.pools });
+  },
+
+  // Qué mirar hoy. La semilla sigue estando (congelada, para que el poller
+  // tenga historia), pero la lista de entrada se consulta en vivo: una semilla
+  // de hace días es una lista de pools que ya murieron.
+  "GET /v1/lista": async (url, res) => {
+    const red = validarRed(url.searchParams.get("network"));
+    if (!red) return malaPeticion(res, "network no soportada. Hoy solo: solana.");
+    const fuente = url.searchParams.get("fuente") ?? "trending";
+    if (!FUENTES_DE_LISTA.has(fuente)) {
+      return malaPeticion(res, `fuente debe ser una de: ${[...FUENTES_DE_LISTA].join(", ")}.`);
+    }
+    const tamano = validarTamano(url.searchParams.get("size"));
+    if (Number.isNaN(tamano)) return malaPeticion(res, "size debe ser un número positivo en USD.");
+
+    const r = await listaDeHoy(red, { fuente, posicionUsd: tamano });
+    json(res, 200, { ...r, atribucion: cg.atribucion });
   },
 
   // El estado de varios pools en una llamada. La usa el trabajo en segundo

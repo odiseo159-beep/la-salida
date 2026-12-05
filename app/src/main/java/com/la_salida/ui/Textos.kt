@@ -76,7 +76,7 @@ object Textos {
         val unico = avisos.singleOrNull()
 
         if (unico != null) {
-            val que = unico.nuevos.firstOrNull()?.let { nombreDeHallazgo(it, idioma) }
+            val que = unico.nuevos.firstOrNull()?.let { enUnaLinea(it, idioma) }
             return TextoAviso(
                 titulo = if (es) "${unico.nombre}: ${nivel(peor, idioma).lowercase()}"
                 else "${unico.nombre}: ${nivel(peor, idioma).lowercase()}",
@@ -112,12 +112,14 @@ object Textos {
     }
 
     /**
-     * El nombre corto de un hallazgo, para la notificación.
+     * Un hallazgo en una línea.
      *
-     * Aparte de los textos largos a propósito: en una notificación no cabe
-     * "Este pool se apagó: 12.400 operaciones en 24 horas y 31 en las últimas 6".
+     * Aparte de los textos largos a propósito: ni en una notificación ni en una
+     * fila de la lista cabe "Este pool se apagó: 12.400 operaciones en 24 horas
+     * y 31 en las últimas 6". Y los dos sitios usan el mismo texto, para que lo
+     * que te avisó y lo que ves al abrir la app digan lo mismo.
      */
-    private fun nombreDeHallazgo(id: String, idioma: Idioma): String {
+    fun enUnaLinea(id: String, idioma: Idioma): String {
         val es = idioma == Idioma.ES
         return when (id) {
             "se_apago" -> if (es) "el pool se apagó" else "the pool went quiet"

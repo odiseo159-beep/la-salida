@@ -174,6 +174,36 @@ export async function topPools(network, page = 1) {
   return (json.data ?? []).map(normalizePool);
 }
 
+/**
+ * Los pools que se estan moviendo hoy.
+ *
+ * Para que: la semilla esta congelada a proposito —el poller necesita pools
+ * estables para tener historia—, pero un pool de hace una semana que ya murio no
+ * sirve para probar nada. Esta es la lista viva.
+ *
+ * Lo bueno: la respuesta trae los mismos atributos que /pools/multi, asi que de
+ * una sola llamada sale la lista Y el nivel de salida de cada pool, sin pedir
+ * nada mas.
+ *
+ * `duration` ordena por el movimiento de esa ventana: 5m, 1h, 6h o 24h.
+ */
+export async function trendingPools(network, { duration = "24h", page = 1 } = {}) {
+  const json = await onchain(
+    `/networks/${network}/trending_pools?duration=${duration}&page=${page}`,
+    { ttl: 60, label: "trendingPools" },
+  );
+  return (json.data ?? []).map(normalizePool);
+}
+
+/** Los pools recien creados de una red. */
+export async function newPools(network, { page = 1 } = {}) {
+  const json = await onchain(`/networks/${network}/new_pools?page=${page}`, {
+    ttl: 60,
+    label: "newPools",
+  });
+  return (json.data ?? []).map(normalizePool);
+}
+
 /** Los DEX de una red, con su id exacto. */
 export async function dexes(network) {
   const json = await onchain(`/networks/${network}/dexes?page=1`, {

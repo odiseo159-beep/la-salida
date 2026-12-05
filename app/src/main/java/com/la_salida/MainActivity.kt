@@ -95,6 +95,8 @@ class MainActivity : ComponentActivity() {
                             onCerrarPool = viewModel::cerrarPool,
                             onCambiarPosicion = viewModel::cambiarPosicion,
                             onAlternarVigilado = viewModel::alternarVigilado,
+                            onAbrirToken = viewModel::abrirToken,
+                            onCambiarFuente = { viewModel.cargarLista(it) },
                         )
                     }
                 }
