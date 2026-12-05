@@ -53,6 +53,46 @@ class Api(private val base: String = BuildConfig.PROXY_URL) {
             aLectura(obtener(ruta))
         }
 
+    /**
+     * El mensaje exacto que hay que firmar, y su fecha.
+     *
+     * Se lo pide al proxy en vez de armarlo aquí: si la app y el servidor
+     * escribieran el mensaje por separado, cualquier diferencia de una coma
+     * haría que ninguna firma validara, y el error sería invisible.
+     */
+    suspend fun mensajeDeWatchlist(direccion: String, pools: List<String>): Pair<String, String> =
+        withContext(Dispatchers.IO) {
+            val ruta = "/v1/watchlist/mensaje?direccion=${codificar(direccion)}" +
+                "&pools=${codificar(pools.joinToString(","))}"
+            val o = obtener(ruta)
+            o.getString("fecha") to o.getString("mensaje")
+        }
+
+    /** Guarda la watchlist firmada. Devuelve los pools que quedaron guardados. */
+    suspend fun guardarWatchlist(
+        direccion: String,
+        pools: List<String>,
+        fecha: String,
+        firmaBase58: String,
+    ): List<String> = withContext(Dispatchers.IO) {
+        val cuerpo = JSONObject().apply {
+            put("direccion", direccion)
+            put("pools", JSONArray(pools))
+            put("fecha", fecha)
+            put("firma", firmaBase58)
+        }
+        val o = enviar("/v1/watchlist", cuerpo)
+        val guardados = o.optJSONArray("pools") ?: JSONArray()
+        (0 until guardados.length()).map { guardados.getString(it) }
+    }
+
+    /** La watchlist vigente de una billetera. */
+    suspend fun watchlist(direccion: String): List<String> = withContext(Dispatchers.IO) {
+        val o = obtener("/v1/watchlist?direccion=${codificar(direccion)}")
+        val pools = o.optJSONArray("pools") ?: JSONArray()
+        (0 until pools.length()).map { pools.getString(it) }
+    }
+
     /** Dice si el proxy está vivo y si tiene llave Analyst. */
     suspend fun salud(): Pair<Boolean, List<String>> = withContext(Dispatchers.IO) {
         val o = obtener("/health")
@@ -79,6 +119,33 @@ class Api(private val base: String = BuildConfig.PROXY_URL) {
                 throw ApiException(mensaje, codigo)
             }
             return JSONObject(cuerpo)
+        } finally {
+            conexion.disconnect()
+        }
+    }
+
+    private fun enviar(ruta: String, cuerpo: JSONObject): JSONObject {
+        val conexion = (URL(base + ruta).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            connectTimeout = 10_000
+            readTimeout = 20_000
+            setRequestProperty("accept", "application/json")
+            setRequestProperty("content-type", "application/json")
+        }
+        try {
+            conexion.outputStream.use { it.write(cuerpo.toString().toByteArray()) }
+            val codigo = conexion.responseCode
+            val texto = (if (codigo in 200..299) conexion.inputStream else conexion.errorStream)
+                ?.bufferedReader()?.use { it.readText() } ?: ""
+            if (codigo !in 200..299) {
+                val mensaje = runCatching { JSONObject(texto).optString("error") }
+                    .getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: "El proxy respondió $codigo"
+                throw ApiException(mensaje, codigo)
+            }
+            return JSONObject(texto)
         } finally {
             conexion.disconnect()
         }

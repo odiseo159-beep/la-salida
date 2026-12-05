@@ -12,6 +12,7 @@ import * as cg from "./cg.js";
 import { lecturaDeSalida, UMBRALES } from "./exit.js";
 import { leerSemilla } from "./semilla.js";
 import { arrancarPoller } from "./poller.js";
+import * as watchlist from "./watchlist.js";
 
 const PORT = Number(process.env.PORT || 8787);
 // Railway inyecta PORT y espera que se escuche en todas las interfaces.
@@ -59,6 +60,19 @@ const json = (res, status, body) => {
 };
 
 const malaPeticion = (res, mensaje) => json(res, 400, { error: mensaje });
+
+/** Lee el cuerpo de un POST como JSON, con tope de tamaño. */
+async function cuerpoJson(req, maximoBytes = 16_384) {
+  const trozos = [];
+  let total = 0;
+  for await (const trozo of req) {
+    total += trozo.length;
+    if (total > maximoBytes) throw new Error("El cuerpo es demasiado grande.");
+    trozos.push(trozo);
+  }
+  if (total === 0) return {};
+  return JSON.parse(Buffer.concat(trozos).toString("utf8"));
+}
 
 function validarRed(valor) {
   const red = (valor || "solana").toLowerCase();
@@ -112,6 +126,42 @@ const rutas = {
     json(res, 200, lecturaDeSalida(pool, { posicionUsd: tamano, eventos, holders }));
   },
 
+  // El mensaje exacto que hay que firmar. La app lo pide en vez de armarlo por
+  // su cuenta, para que servidor y app no se desincronicen nunca.
+  "GET /v1/watchlist/mensaje": async (url, res) => {
+    const direccion = validarDireccion(url.searchParams.get("direccion"));
+    if (!direccion) return malaPeticion(res, "direccion debe ser base58 válida.");
+    const pools = (url.searchParams.get("pools") ?? "").split(",").filter(Boolean);
+    if (!pools.length) return malaPeticion(res, "pools no puede ir vacío.");
+    if (!pools.every((p) => validarDireccion(p))) {
+      return malaPeticion(res, "cada pool debe ser base58 válido.");
+    }
+    const fecha = new Date().toISOString();
+    json(res, 200, {
+      fecha,
+      mensaje: watchlist.mensajeDeWatchlist({ direccion, pools, fecha }),
+    });
+  },
+
+  "GET /v1/watchlist": async (url, res) => {
+    const direccion = validarDireccion(url.searchParams.get("direccion"));
+    if (!direccion) return malaPeticion(res, "direccion debe ser base58 válida.");
+    const lista = await watchlist.leer(direccion);
+    json(res, 200, lista ?? { direccion, pools: [], fecha: null });
+  },
+
+  "POST /v1/watchlist": async (_url, res, req) => {
+    let cuerpo;
+    try {
+      cuerpo = await cuerpoJson(req);
+    } catch (err) {
+      return malaPeticion(res, `No pude leer el cuerpo: ${err.message}`);
+    }
+    const r = await watchlist.guardar(cuerpo);
+    if (!r.ok) return malaPeticion(res, r.error);
+    json(res, 200, { guardado: true, pools: r.pools });
+  },
+
   "GET /v1/exit/token": async (url, res) => {
     const red = validarRed(url.searchParams.get("network"));
     if (!red) return malaPeticion(res, "network no soportada. Hoy solo: solana.");
@@ -161,7 +211,7 @@ const server = createServer(async (req, res) => {
     });
   }
   try {
-    await handler(url, res);
+    await handler(url, res, req);
   } catch (err) {
     console.error(`[error] ${clave}:`, err.message);
     json(res, 502, { error: "La fuente de datos falló.", detalle: err.message });

@@ -40,6 +40,8 @@ data class SalidaUiState(
     val posicionUsd: Double = 1_000.0,
     val llaveAnalyst: Boolean? = null,
     val sinLlaveFalta: List<String> = emptyList(),
+    val vigilados: List<String> = emptyList(),
+    val firmando: Boolean = false,
     val error: String? = null,
 )
 
@@ -68,7 +70,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         seekerConnect.authorization
-            .onEach { authorization -> _uiState.update { it.copy(address = authorization?.accounts?.first()?.address) } }
+            .onEach { authorization ->
+                val direccion = authorization?.accounts?.first()?.address
+                _uiState.update { it.copy(address = direccion) }
+                if (direccion != null) cargarWatchlist(direccion)
+            }
             .launchIn(viewModelScope)
         viewModelScope.launch { seekerConnect.restore() }
         cargarSemilla()
@@ -111,6 +117,59 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cerrarPool() {
         _salida.update { it.copy(poolAbierto = null, lectura = null, error = null) }
+    }
+
+    /** Marca o desmarca un pool para vigilar. Todavía sin firmar. */
+    fun alternarVigilado(poolAddress: String) {
+        _salida.update { estado ->
+            val ya = estado.vigilados.contains(poolAddress)
+            estado.copy(
+                vigilados = if (ya) estado.vigilados - poolAddress
+                else estado.vigilados + poolAddress,
+            )
+        }
+    }
+
+    /**
+     * Firma la watchlist y la registra en el proxy.
+     *
+     * Este es el paso de firma que SÍ tiene que funcionar: no mueve fondos, así
+     * que funciona aunque la billetera esté vacía, que es el caso de quien
+     * pruebe la app por primera vez.
+     */
+    fun firmarWatchlist(host: ComponentActivity) = host.lifecycleScope.launch {
+        val direccion = _uiState.value.address
+        val pools = _salida.value.vigilados
+        if (direccion == null || pools.isEmpty()) {
+            _salida.update { it.copy(error = "Conecta la billetera y marca al menos un pool.") }
+            return@launch
+        }
+        _salida.update { it.copy(firmando = true, error = null) }
+        try {
+            // El mensaje lo arma el servidor, no la app.
+            val (fecha, mensaje) = api.mensajeDeWatchlist(direccion, pools)
+            val firma = seekerConnect
+                .signMessages(host, listOf(direccion), listOf(mensaje.encodeToByteArray()))
+                .single()
+            val guardados = api.guardarWatchlist(
+                direccion = direccion,
+                pools = pools,
+                fecha = fecha,
+                firmaBase58 = Base58.encodeToString(firma),
+            )
+            _salida.update { it.copy(vigilados = guardados, firmando = false) }
+            _uiState.update { it.copy(message = "Watchlist firmada: ${guardados.size} pools.") }
+        } catch (e: SeekerConnectException) {
+            _salida.update { it.copy(firmando = false, error = "La firma falló: ${e.code}") }
+        } catch (e: Exception) {
+            _salida.update { it.copy(firmando = false, error = e.message ?: "No se pudo registrar.") }
+        }
+    }
+
+    /** Trae del proxy la watchlist que esa billetera ya tenía firmada. */
+    fun cargarWatchlist(direccion: String) = viewModelScope.launch {
+        runCatching { api.watchlist(direccion) }
+            .onSuccess { pools -> _salida.update { it.copy(vigilados = pools) } }
     }
 
     fun cambiarPosicion(usd: Double) {

@@ -145,7 +145,42 @@ El proxy queda público, así que tiene un **límite de 60 peticiones por minuto
 —es el que carga la llave— y `/health` queda fuera de ese límite para que el chequeo del
 hosting no se bloquee.
 
-### 3. La prueba del contrato entre el proxy y la app
+### 3. La watchlist firmada
+
+Marcar un pool para vigilarlo se registra en el proxy **solo si viene firmado por la
+billetera que dice ser**. Eso es lo que hace que el registro valga algo: nadie puede
+meter pools en la lista de otro, y cada línea del archivo carga la firma que la autoriza.
+
+El mensaje lo arma el servidor y la app lo pide, en vez de escribirlo cada uno por su
+lado: si difirieran en una coma, ninguna firma validaría y el error sería invisible. Va
+en texto legible porque la billetera se lo muestra a la persona antes de firmar:
+
+```
+La Salida
+Vigilar estos pools:
+BX46tros75c1U3yJTWMbiMA5PhxmC2W9wwycCPaJ89oR
+CE61pBLfoeT5i2Kv498MHzhEPGwFNQ11ip3Zkkdx6Nfp
+Billetera: B9DQwxk7W5aYWxJf3QLrGr3JePFJx5LcowRYE9vBxsuk
+Fecha: 2026-12-05T01:15:06.919Z
+```
+
+**Es a propósito el paso de firma que no mueve fondos.** Funciona con la billetera vacía,
+que es el caso de cualquiera que pruebe la app por primera vez, un juez incluido.
+
+```
+GET  /v1/watchlist/mensaje?direccion=<base58>&pools=<a,b,c>
+POST /v1/watchlist           { direccion, pools, fecha, firma }
+GET  /v1/watchlist?direccion=<base58>
+```
+
+La verificación es ed25519 contra la llave pública de Solana, sin dependencias: Node trae
+ed25519 pero espera la llave en formato SPKI/DER, y Solana la da como 32 bytes crudos en
+base58, así que el puente son los 12 bytes de cabecera DER de RFC 8410.
+
+Cambiar los pools después de firmar da 400. La fecha vieja también, con un error distinto,
+para que la app sepa que lo que toca es volver a firmar y no reintentar igual.
+
+### 4. Las pruebas: el contrato de claves y la verificación de firmas
 
 El proxy manda `id`, `nivel`, `valor` y `datos` —los números crudos—; la frase la arma
 la app, en español o en inglés. Eso deja una grieta: si el proxy manda `netoUsd` y la app
@@ -157,14 +192,21 @@ Así que se verifica, sin red y sin llave, con pools sintéticos armados para di
 
 ```bash
 cd proxy
-node tools/verificar-claves.mjs
+npm run verificar
 ```
 
-Compara las claves que emite cada hallazgo contra las que
-[`Textos.kt`](app/src/main/java/com/la_salida/ui/Textos.kt) lee, en los dos sentidos, y
-devuelve código 1 si hay desajuste.
+**El contrato de claves** compara las que emite cada hallazgo contra las que
+[`Textos.kt`](app/src/main/java/com/la_salida/ui/Textos.kt) lee, en los dos sentidos, con
+pools sintéticos que disparan los nueve hallazgos.
 
-### 4. La app Android
+**La verificación de firmas** genera un par ed25519 de verdad, firma, y comprueba que el
+servidor acepta lo bueno **y rechaza lo malo**: mensaje alterado, otra billetera, firma de
+otra llave, basura, dirección que no mide 32 bytes, y fechas vieja y del futuro. Una
+verificación que solo se ha visto decir "sí" no sirve de nada.
+
+Las dos corren sin red y sin llave, y devuelven código 1 si algo falla.
+
+### 5. La app Android
 
 Proyecto nativo de Android, hecho desde el template oficial
 `npx solana-mobile@latest create` (`kotlin-compose-minimal`): Kotlin, Jetpack Compose y

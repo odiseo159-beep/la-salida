@@ -49,9 +49,11 @@ class MainActivity : ComponentActivity() {
                             ocupado = billetera.isLoading,
                             mensaje = billetera.message,
                             onConnect = { viewModel.connect(this@MainActivity) },
-                            onSignMessage = {
-                                viewModel.signMessage(this@MainActivity, "La Salida: watchlist")
+                            onFirmarWatchlist = {
+                                viewModel.firmarWatchlist(this@MainActivity)
                             },
+                            cuantosVigilados = salida.vigilados.size,
+                            firmando = salida.firmando,
                             onDisconnect = { viewModel.disconnect() },
                         )
                         PantallaSalida(
@@ -60,6 +62,7 @@ class MainActivity : ComponentActivity() {
                             onAbrirPool = viewModel::abrirPool,
                             onCerrarPool = viewModel::cerrarPool,
                             onCambiarPosicion = viewModel::cambiarPosicion,
+                            onAlternarVigilado = viewModel::alternarVigilado,
                         )
                     }
                 }
@@ -75,8 +78,10 @@ private fun Encabezado(
     direccion: String?,
     ocupado: Boolean,
     mensaje: String?,
+    cuantosVigilados: Int,
+    firmando: Boolean,
     onConnect: () -> Unit,
-    onSignMessage: () -> Unit,
+    onFirmarWatchlist: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -95,9 +100,15 @@ private fun Encabezado(
             }
         }
         if (direccion != null) {
-            TextButton(onClick = onSignMessage, enabled = !ocupado) {
+            TextButton(
+                onClick = onFirmarWatchlist,
+                // Sin pools marcados no hay nada que firmar: mejor deshabilitar
+                // el botón que mandar a la billetera un mensaje vacío.
+                enabled = !ocupado && !firmando && cuantosVigilados > 0,
+            ) {
                 Text(
-                    if (idioma == Idioma.ES) "Firmar watchlist" else "Sign watchlist",
+                    if (idioma == Idioma.ES) "Firmar watchlist ($cuantosVigilados)"
+                    else "Sign watchlist ($cuantosVigilados)",
                     style = MaterialTheme.typography.labelLarge,
                 )
             }

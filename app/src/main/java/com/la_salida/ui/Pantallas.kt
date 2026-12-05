@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -58,6 +59,7 @@ fun PantallaSalida(
     onAbrirPool: (String) -> Unit,
     onCerrarPool: () -> Unit,
     onCambiarPosicion: (Double) -> Unit,
+    onAlternarVigilado: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -87,7 +89,13 @@ fun PantallaSalida(
         when {
             estado.cargandoSemilla -> Cargando()
             estado.poolAbierto != null -> DetalleDelPool(estado, idioma, onCerrarPool)
-            else -> ListaDePools(estado.semilla, idioma, onAbrirPool)
+            else -> ListaDePools(
+                pools = estado.semilla,
+                vigilados = estado.vigilados,
+                idioma = idioma,
+                onAbrir = onAbrirPool,
+                onAlternarVigilado = onAlternarVigilado,
+            )
         }
     }
 }
@@ -120,8 +128,10 @@ private fun CampoPosicion(
 @Composable
 private fun ListaDePools(
     pools: List<PoolSemilla>,
+    vigilados: List<String>,
     idioma: Idioma,
     onAbrir: (String) -> Unit,
+    onAlternarVigilado: (String) -> Unit,
 ) {
     if (pools.isEmpty()) {
         Text(
@@ -135,21 +145,31 @@ private fun ListaDePools(
     }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(pools, key = { it.direccion }) { pool ->
+            val vigilado = vigilados.contains(pool.direccion)
             Card(
                 onClick = { onAbrir(pool.direccion) },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(8.dp),
                 elevation = CardDefaults.cardElevation(0.dp),
             ) {
-                Column(Modifier.padding(14.dp)) {
-                    Text(
-                        pool.nombre ?: pool.direccion.take(12),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    pool.dex?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = NEUTRO)
+                Row(
+                    Modifier.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                        Text(
+                            pool.nombre ?: pool.direccion.take(12),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        pool.dex?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = NEUTRO)
+                        }
                     }
+                    Checkbox(
+                        checked = vigilado,
+                        onCheckedChange = { onAlternarVigilado(pool.direccion) },
+                    )
                 }
             }
         }
