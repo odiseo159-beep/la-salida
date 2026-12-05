@@ -1,0 +1,374 @@
+// La lectura de salida.
+//
+// Decisión de diseño: NO hay un puntaje de 0 a 100. Un puntaje inventado esconde
+// de dónde sale el número y es justo lo que el track castiga. En su lugar esto
+// devuelve hallazgos con nombre: cada uno trae su valor, el umbral con el que se
+// comparó, y de qué endpoint salió. El titular es el peor hallazgo, no un promedio.
+
+export const UMBRALES = {
+  // Tu salida como porcentaje de la reserva total del pool.
+  salidaVsPool: { alarma: 0.10, atencion: 0.02 },
+  // Porcentaje de vendedores únicos sobre el total de participantes únicos.
+  vendedores: { alarma: 0.60, atencion: 0.55, saltoMinimo: 0.10 },
+  // Liquidez retirada neta en 24 h, como porcentaje de la reserva de hoy.
+  liquidezRetirada: { alarma: 0.25, atencion: 0.10 },
+  // Porcentaje del suministro en las 10 mayores billeteras.
+  concentracion: { alarma: 0.50, atencion: 0.30 },
+  // Edad del pool.
+  edadHoras: { atencion: 24 },
+  // Apagón: operaciones de las últimas 6 h contra el ritmo que marcan las 24 h.
+  // Debajo de este porcentaje del ritmo esperado, el pool se apagó.
+  apagon: { ritmo: 0.10, operacionesMinimas24: 200 },
+};
+
+// DEX de producto constante, donde la reserva total sí dice algo de la profundidad.
+// En los de liquidez concentrada (CLMM) la reserva NO se traduce así, y por eso
+// ahí no estimamos impacto: decimos que no podemos.
+const DEX_PRODUCTO_CONSTANTE = new Set([
+  "pumpswap",
+  "raydium",
+  "meteora",
+  "meteora-damm-v2",
+  "orca-whirlpool-v1",
+]);
+
+// Orden de importancia para elegir el titular. Lo primero manda.
+const PRIORIDAD = [
+  "mismo_que_puso_retiro",
+  "liquidez_retirada",
+  "se_apago",
+  "salida_vs_pool",
+  "pool_inactivo",
+  "concentracion",
+  "presion_de_venta",
+  "edad_del_pool",
+  "tamano_pool",
+];
+
+const nivelPeor = (a, b) => {
+  const orden = { info: 0, atencion: 1, alarma: 2 };
+  return orden[b] > orden[a] ? b : a;
+};
+
+function pct(n) {
+  return `${(n * 100).toFixed(n < 0.01 ? 2 : 1)}%`;
+}
+
+function usd(n) {
+  if (n === null || n === undefined) return "—";
+  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)} M`;
+  if (n >= 1_000) return `$${(n / 1_000).toFixed(1)} mil`;
+  return `$${n.toFixed(2)}`;
+}
+
+/**
+ * @param {object} pool        de cg.pool() o cg.tokenPools()
+ * @param {object} opciones
+ * @param {number} [opciones.posicionUsd]  cuánto quieres sacar, en USD
+ * @param {object} [opciones.eventos]      de cg.liquidityEvents()
+ * @param {object} [opciones.holders]      de cg.topHolders()
+ * @param {Date}   [opciones.ahora]
+ */
+export function lecturaDeSalida(pool, opciones = {}) {
+  const { posicionUsd = null, eventos = null, holders = null, ahora = new Date() } = opciones;
+  const hallazgos = [];
+  const faltantes = [];
+
+  // ---- 1. Tu salida contra el tamaño del pool ----
+  if (posicionUsd && pool.reserveUsd) {
+    const share = posicionUsd / pool.reserveUsd;
+    const u = UMBRALES.salidaVsPool;
+    const level = share >= u.alarma ? "alarma" : share >= u.atencion ? "atencion" : "info";
+    const esProductoConstante = DEX_PRODUCTO_CONSTANTE.has(pool.dex ?? "");
+    hallazgos.push({
+      id: "salida_vs_pool",
+      level,
+      titular:
+        level === "info"
+          ? `Tu salida es ${pct(share)} del pool. Cabe.`
+          : `Tu salida es ${pct(share)} de todo el pool.`,
+      detalle: `Quieres sacar ${usd(posicionUsd)} de un pool que tiene ${usd(pool.reserveUsd)} en total.`,
+      valor: share,
+      umbral: u,
+      // El impacto estimado solo tiene sentido en producto constante.
+      impactoEstimado: esProductoConstante ? share / (share + 0.5) : null,
+      impactoNota: esProductoConstante
+        ? "Estimación de producto constante, no una cotización. La cifra real sale de cotizar el swap."
+        : `${pool.dex ?? "este DEX"} usa liquidez concentrada: la reserva total no dice la profundidad al precio de hoy. No estimamos impacto.`,
+      fuente: "reserve_in_usd del pool (GeckoTerminal, sin llave)",
+    });
+  } else if (pool.reserveUsd) {
+    hallazgos.push({
+      id: "tamano_pool",
+      level: "info",
+      titular: `El pool tiene ${usd(pool.reserveUsd)}.`,
+      detalle: "Dinos cuánto quieres sacar y te decimos qué porcentaje del pool es.",
+      valor: pool.reserveUsd,
+      fuente: "reserve_in_usd del pool (GeckoTerminal, sin llave)",
+    });
+  }
+
+  // ---- 2. Quién está vendiendo, y si eso cambió hace poco ----
+  // Con pocos participantes el porcentaje no significa nada: un pool con
+  // 1 comprador y 0 vendedores en 5 minutos daría "0% vendiendo", que suena
+  // tranquilizador y no dice nada. Así que se exige muestra mínima y, si la
+  // ventana corta es muy delgada, se usa una más larga.
+  const ventana = elegirVentana(pool.transactions);
+  const apagon = detectarApagon(pool.transactions);
+  if (apagon) {
+    // El caso que importa: miles de operaciones en el día y casi ninguna ahora.
+    // Quien mira el volumen de 24 h cree que hay salida. Ya no hay.
+    hallazgos.push({
+      id: "se_apago",
+      level: "alarma",
+      titular: `Este pool se apagó: ${apagon.operaciones24.toLocaleString("es-PE")} operaciones en 24 horas y ${apagon.operaciones6} en las últimas 6.`,
+      detalle: `Al ritmo del día habría unas ${Math.round(apagon.esperadas6).toLocaleString("es-PE")} en 6 horas. Hubo ${apagon.operaciones6}. El volumen de 24 horas que ves ya no dice nada de si puedes salir hoy.`,
+      valor: apagon.ritmo,
+      umbral: { alarma: UMBRALES.apagon.ritmo },
+      fuente: "transactions del pool: operaciones de 6 h contra el ritmo de 24 h",
+    });
+  } else if (!ventana) {
+    const u24 = Number(pool.transactions?.h24?.unique_traders ?? 0);
+    hallazgos.push({
+      id: "pool_inactivo",
+      level: "atencion",
+      titular:
+        u24 === 0
+          ? "Nadie operó este pool en 24 horas."
+          : `Solo ${u24} billeteras operaron este pool en 24 horas.`,
+      detalle:
+        "Un pool que casi no se mueve es un pool del que cuesta salir: no hay quien te compre.",
+      valor: u24,
+      fuente: "transactions del pool, participantes únicos en 24 h",
+    });
+  }
+  if (ventana) {
+    const { corto, largo, nombreCorto, nombreLargo, datosCorto, datosLargo } = ventana;
+    const u = UMBRALES.vendedores;
+    const salto = corto - largo;
+    const level =
+      corto >= u.alarma && salto >= u.saltoMinimo
+        ? "alarma"
+        : corto >= u.atencion
+          ? "atencion"
+          : "info";
+    hallazgos.push({
+      id: "presion_de_venta",
+      level,
+      titular:
+        level === "info"
+          ? `Vendedores y compradores parejos: ${pct(corto)} vendiendo.`
+          : salto >= u.saltoMinimo
+            ? `Los vendedores pasaron de ${pct(largo)} a ${pct(corto)} en los últimos minutos.`
+            : `${pct(corto)} de los que se mueven están vendiendo.`,
+      detalle: `En ${nombreCorto}: ${datosCorto.sellers} vendedores únicos contra ${datosCorto.buyers} compradores. En ${nombreLargo}: ${datosLargo.sellers} contra ${datosLargo.buyers}.`,
+      valor: corto,
+      valorBase: largo,
+      umbral: u,
+      fuente: `transactions del pool, vendedores y compradores ÚNICOS en ${nombreCorto} contra ${nombreLargo} (no número de operaciones, que los bots inflan)`,
+    });
+  }
+
+  // ---- 3. Edad del pool ----
+  if (pool.createdAt) {
+    const horas = (ahora.getTime() - new Date(pool.createdAt).getTime()) / 3_600_000;
+    const level = horas < UMBRALES.edadHoras.atencion ? "atencion" : "info";
+    hallazgos.push({
+      id: "edad_del_pool",
+      level,
+      titular:
+        horas < 1
+          ? `El pool nació hace ${Math.round(horas * 60)} minutos.`
+          : horas < 48
+            ? `El pool tiene ${Math.round(horas)} horas.`
+            : `El pool tiene ${Math.round(horas / 24)} días.`,
+      detalle:
+        level === "atencion"
+          ? "Un pool de menos de un día no tiene historia con la que compararlo."
+          : "Hay historia suficiente para comparar.",
+      valor: horas,
+      umbral: UMBRALES.edadHoras,
+      fuente: "pool_created_at (GeckoTerminal, sin llave)",
+    });
+  }
+
+  // ---- 4. Liquidez retirada: la evidencia dura, con transacción ----
+  if (eventos?.unavailable) {
+    faltantes.push({
+      id: "liquidez_retirada",
+      razon: eventos.unavailable,
+      explicacion:
+        eventos.unavailable === "dex_no_cubierto"
+          ? `Los eventos de liquidez solo existen para PumpSwap y Meteora DAMM v2. Este pool está en ${pool.dex ?? "otro DEX"}, así que no podemos mostrar quién retiró ni cuándo.`
+          : eventos.unavailable === "sin_llave"
+            ? "Hace falta una llave de plan Analyst para leer los eventos de liquidez."
+            : "La llave fue rechazada al pedir los eventos de liquidez.",
+    });
+  } else if (eventos?.events?.length) {
+    const desde = ahora.getTime() - 24 * 3_600_000;
+    const recientes = eventos.events.filter((e) => new Date(e.at).getTime() >= desde);
+    const retirado = recientes.filter((e) => e.kind === "remove").reduce((s, e) => s + (e.usd ?? 0), 0);
+    const agregado = recientes.filter((e) => e.kind === "add").reduce((s, e) => s + (e.usd ?? 0), 0);
+    const neto = retirado - agregado;
+
+    if (neto > 0 && pool.reserveUsd) {
+      const share = neto / pool.reserveUsd;
+      const u = UMBRALES.liquidezRetirada;
+      const level = share >= u.alarma ? "alarma" : share >= u.atencion ? "atencion" : "info";
+      const mayor = recientes
+        .filter((e) => e.kind === "remove")
+        .sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0))[0];
+      hallazgos.push({
+        id: "liquidez_retirada",
+        level,
+        titular: `Se retiraron ${usd(neto)} netos de liquidez en 24 horas.`,
+        detalle: mayor
+          ? `El retiro más grande fue de ${usd(mayor.usd)}, hecho por ${mayor.from.slice(0, 4)}…${mayor.from.slice(-4)}.`
+          : `Retirado ${usd(retirado)}, agregado ${usd(agregado)}.`,
+        valor: share,
+        umbral: u,
+        evidencia: mayor ? { txHash: mayor.txHash, from: mayor.from, at: mayor.at, usd: mayor.usd } : null,
+        fuente: "liquidity_events del pool (CoinGecko, plan Analyst)",
+      });
+    }
+
+    // El patrón clásico: quien puso la liquidez es quien la sacó.
+    const quienAgrego = new Set(eventos.events.filter((e) => e.kind === "add").map((e) => e.from));
+    const salida = eventos.events
+      .filter((e) => e.kind === "remove" && quienAgrego.has(e.from))
+      .sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0))[0];
+    if (salida) {
+      hallazgos.push({
+        id: "mismo_que_puso_retiro",
+        level: "alarma",
+        titular: "La misma billetera que puso la liquidez la retiró.",
+        detalle: `${salida.from.slice(0, 4)}…${salida.from.slice(-4)} sacó ${usd(salida.usd)} el ${new Date(salida.at).toISOString().slice(0, 16).replace("T", " ")} UTC.`,
+        valor: salida.usd,
+        evidencia: { txHash: salida.txHash, from: salida.from, at: salida.at, usd: salida.usd },
+        fuente: "liquidity_events del pool, comparando tx_from_address de add contra remove",
+      });
+    }
+  }
+
+  // ---- 5. Concentración ----
+  if (holders?.unavailable) {
+    faltantes.push({
+      id: "concentracion",
+      razon: holders.unavailable,
+      explicacion:
+        holders.unavailable === "sin_llave"
+          ? "Hace falta una llave de plan Analyst para leer los mayores holders."
+          : "No hay datos de holders para este token.",
+    });
+  } else if (holders?.holders?.length) {
+    const top10 = holders.holders
+      .slice(0, 10)
+      .reduce((s, h) => s + (Number(h.percentage ?? h.percentage_of_supply ?? 0) || 0), 0) / 100;
+    if (top10 > 0) {
+      const u = UMBRALES.concentracion;
+      const level = top10 >= u.alarma ? "alarma" : top10 >= u.atencion ? "atencion" : "info";
+      hallazgos.push({
+        id: "concentracion",
+        level,
+        titular: `Las 10 billeteras más grandes tienen ${pct(top10)} del suministro.`,
+        detalle:
+          level === "info"
+            ? "El suministro está repartido."
+            : "Si una de ellas vende, sales detrás de ella.",
+        valor: top10,
+        umbral: u,
+        fuente: "top_holders del token (CoinGecko, plan Analyst). Solo el valor de hoy: este endpoint no tiene historia.",
+      });
+    }
+  }
+
+  const nivel = hallazgos.reduce((acc, h) => nivelPeor(acc, h.level), "info");
+  // El titular se elige por importancia del hallazgo, nunca comparando sus
+  // valores: están en unidades distintas (horas contra porcentajes) y la
+  // comparación numérica hacía que "el pool tiene 218 días" le ganara a
+  // "tu salida es 200% del pool".
+  const peor =
+    hallazgos
+      .filter((h) => h.level === nivel)
+      .sort((a, b) => PRIORIDAD.indexOf(a.id) - PRIORIDAD.indexOf(b.id))[0] ?? null;
+
+  return {
+    pool: {
+      address: pool.poolAddress,
+      name: pool.name,
+      dex: pool.dex,
+      reserveUsd: pool.reserveUsd,
+      baseToken: pool.baseToken,
+    },
+    nivel,
+    titular: peor?.titular ?? "No hay datos suficientes para leer la salida.",
+    hallazgos,
+    faltantes,
+    medidoEn: ahora.toISOString(),
+  };
+}
+
+/**
+ * Detecta el apagón. Usa NÚMERO DE OPERACIONES, no billeteras únicas: las
+ * operaciones se suman linealmente en el tiempo y las billeteras no (la misma
+ * billetera aparece en varias ventanas), así que solo las operaciones permiten
+ * comparar un ritmo contra otro.
+ */
+function detectarApagon(transactions) {
+  const h24 = transactions?.h24;
+  const h6 = transactions?.h6;
+  if (!h24 || !h6) return null;
+  const operaciones24 = Number(h24.buys ?? 0) + Number(h24.sells ?? 0);
+  const operaciones6 = Number(h6.buys ?? 0) + Number(h6.sells ?? 0);
+  if (operaciones24 < UMBRALES.apagon.operacionesMinimas24) return null;
+  const esperadas6 = operaciones24 * 0.25;
+  if (esperadas6 <= 0) return null;
+  const ritmo = operaciones6 / esperadas6;
+  if (ritmo >= UMBRALES.apagon.ritmo) return null;
+  return { operaciones24, operaciones6, esperadas6, ritmo };
+}
+
+// Participantes únicos mínimos para que el porcentaje de vendedores signifique algo.
+const MUESTRA_MINIMA = 20;
+
+const ETIQUETA = { m5: "5 minutos", h1: "1 hora", h6: "6 horas", h24: "24 horas" };
+
+/**
+ * Elige el par de ventanas más corto que tenga muestra suficiente.
+ * Devuelve null si ninguna la tiene: ese pool casi no se opera.
+ */
+function elegirVentana(transactions) {
+  if (!transactions) return null;
+  const pares = [
+    ["m5", "h6"],
+    ["h1", "h24"],
+    ["h6", "h24"],
+  ];
+  for (const [c, l] of pares) {
+    const dc = transactions[c];
+    const dl = transactions[l];
+    if (!dc || !dl) continue;
+    const muestra = Number(dc.buyers ?? 0) + Number(dc.sellers ?? 0);
+    if (muestra < MUESTRA_MINIMA) continue;
+    const corto = shareVendedores(dc);
+    const largo = shareVendedores(dl);
+    if (corto === null || largo === null) continue;
+    return {
+      corto,
+      largo,
+      nombreCorto: ETIQUETA[c],
+      nombreLargo: ETIQUETA[l],
+      datosCorto: dc,
+      datosLargo: dl,
+    };
+  }
+  return null;
+}
+
+function shareVendedores(ventana) {
+  if (!ventana) return null;
+  const s = Number(ventana.sellers ?? 0);
+  const b = Number(ventana.buyers ?? 0);
+  if (s + b === 0) return null;
+  return s / (s + b);
+}

@@ -1,0 +1,134 @@
+// Proxy de La Salida.
+//
+// La llave de CoinGecko vive aquí y NUNCA en el APK: cualquier cosa empaquetada
+// en un APK se puede extraer, y una llave filtrada deja el proyecto fuera.
+//
+// Esto no es un proxy genérico. No reenvía rutas arbitrarias de CoinGecko:
+// expone solo las lecturas que la app necesita, ya calculadas. Así la llave no
+// queda al frente de una API abierta a cualquiera que encuentre esta URL.
+
+import { createServer } from "node:http";
+import * as cg from "./cg.js";
+import { lecturaDeSalida, UMBRALES } from "./exit.js";
+import { leerSemilla } from "./semilla.js";
+
+const PORT = Number(process.env.PORT || 8787);
+const REDES = new Set(["solana"]);
+const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,64}$/;
+
+const json = (res, status, body) => {
+  const payload = JSON.stringify(body);
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "content-length": Buffer.byteLength(payload),
+    "cache-control": "no-store",
+  });
+  res.end(payload);
+};
+
+const malaPeticion = (res, mensaje) => json(res, 400, { error: mensaje });
+
+function validarRed(valor) {
+  const red = (valor || "solana").toLowerCase();
+  return REDES.has(red) ? red : null;
+}
+
+function validarDireccion(valor) {
+  return typeof valor === "string" && BASE58.test(valor) ? valor : null;
+}
+
+function validarTamano(valor) {
+  if (valor === null || valor === undefined || valor === "") return null;
+  const n = Number(valor);
+  if (!Number.isFinite(n) || n <= 0 || n > 100_000_000) return NaN;
+  return n;
+}
+
+const rutas = {
+  "GET /health": async (_url, res) => {
+    json(res, 200, {
+      ok: true,
+      llaveAnalyst: cg.hasKey,
+      // Sin llave la app sigue funcionando: la presión de venta, la reserva y la
+      // edad del pool salen de la API pública. Lo que falta son los eventos de
+      // liquidez y la concentración.
+      sinLlaveFalta: cg.hasKey ? [] : ["liquidez_retirada", "concentracion"],
+      umbrales: UMBRALES,
+    });
+  },
+
+  "GET /v1/semilla": async (_url, res) => {
+    json(res, 200, { pools: await leerSemilla() });
+  },
+
+  "GET /v1/exit": async (url, res) => {
+    const red = validarRed(url.searchParams.get("network"));
+    if (!red) return malaPeticion(res, "network no soportada. Hoy solo: solana.");
+    const direccion = validarDireccion(url.searchParams.get("pool"));
+    if (!direccion) return malaPeticion(res, "pool debe ser una dirección base58 válida.");
+    const tamano = validarTamano(url.searchParams.get("size"));
+    if (Number.isNaN(tamano)) return malaPeticion(res, "size debe ser un número positivo en USD.");
+
+    const pool = await cg.pool(red, direccion);
+    if (!pool) return json(res, 404, { error: "No encontramos ese pool." });
+
+    const [eventos, holders] = await Promise.all([
+      cg.liquidityEvents(red, direccion),
+      pool.baseToken ? cg.topHolders(red, pool.baseToken) : Promise.resolve(null),
+    ]);
+    json(res, 200, lecturaDeSalida(pool, { posicionUsd: tamano, eventos, holders }));
+  },
+
+  "GET /v1/exit/token": async (url, res) => {
+    const red = validarRed(url.searchParams.get("network"));
+    if (!red) return malaPeticion(res, "network no soportada. Hoy solo: solana.");
+    const token = validarDireccion(url.searchParams.get("token"));
+    if (!token) return malaPeticion(res, "token debe ser una dirección base58 válida.");
+    const tamano = validarTamano(url.searchParams.get("size"));
+    if (Number.isNaN(tamano)) return malaPeticion(res, "size debe ser un número positivo en USD.");
+
+    const pools = await cg.tokenPools(red, token);
+    if (!pools.length) return json(res, 404, { error: "Ese token no tiene pools que podamos leer." });
+    // El pool más profundo es por donde realmente saldrías.
+    const elegido = pools.slice().sort((a, b) => (b.reserveUsd ?? 0) - (a.reserveUsd ?? 0))[0];
+
+    const [eventos, holders] = await Promise.all([
+      cg.liquidityEvents(red, elegido.poolAddress),
+      cg.topHolders(red, token),
+    ]);
+    const lectura = lecturaDeSalida(elegido, { posicionUsd: tamano, eventos, holders });
+    json(res, 200, {
+      ...lectura,
+      otrosPools: pools.length - 1,
+      nota:
+        pools.length > 1
+          ? `Este token tiene ${pools.length} pools. Leímos el más profundo, que es por donde saldrías.`
+          : null,
+    });
+  },
+};
+
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+  const clave = `${req.method} ${url.pathname}`;
+  const handler = rutas[clave];
+  if (!handler) {
+    return json(res, 404, {
+      error: "Ruta no servida.",
+      // Decir qué existe es honesto y además deja claro que esto no reenvía
+      // cualquier ruta de CoinGecko.
+      disponibles: Object.keys(rutas),
+    });
+  }
+  try {
+    await handler(url, res);
+  } catch (err) {
+    console.error(`[error] ${clave}:`, err.message);
+    json(res, 502, { error: "La fuente de datos falló.", detalle: err.message });
+  }
+});
+
+server.listen(PORT, () => {
+  console.log(`La Salida proxy escuchando en http://localhost:${PORT}`);
+  console.log(`llave Analyst: ${cg.hasKey ? "sí" : "no (modo datos públicos)"}`);
+});

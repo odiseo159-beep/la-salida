@@ -1,0 +1,13 @@
+{
+  "name": "la-salida-proxy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Proxy y poller de La Salida. Cero dependencias: solo Node 22+.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/server.js",
+    "semilla": "node src/semilla.js",
+    "fotos": "node src/poller.js"
+  }
+}

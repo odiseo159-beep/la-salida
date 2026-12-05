@@ -1,0 +1,218 @@
+[
+  {
+    "poolAddress": "CE61pBLfoeT5i2Kv498MHzhEPGwFNQ11ip3Zkkdx6Nfp",
+    "name": "ACR / SOL",
+    "dex": "pumpswap",
+    "baseToken": "Sn8hgDXVY3K6Drd8jTQziEprh4dzUQeJtAkZLsjpump",
+    "createdAt": "2026-12-03T22:51:36Z",
+    "reserveUsdAlSembrar": 4245708.8207,
+    "sembradoEn": "2026-12-05T00:35:00.691Z"
+  },
+  {
+    "poolAddress": "SHB3w9fXd6b1xpu17iuJg66BLxEcpRqX9WeXuvXwVxq",
+    "name": "ACR / SOL",
+    "dex": "pumpswap",
+    "baseToken": "c4fsc8CVSWvzeinVt9NVu3chLvrqm7nX4bHgTrQpump",
+    "createdAt": "2026-12-03T21:04:00Z",
+    "reserveUsdAlSembrar": 3465234.1978,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "BX46tros75c1U3yJTWMbiMA5PhxmC2W9wwycCPaJ89oR",
+    "name": "VIDA / SOL",
+    "dex": "pumpswap",
+    "baseToken": "qLqDwUwViL7sM9BrGw4dbfEP6Np8FqBgaU3sKUupump",
+    "createdAt": "2026-12-02T08:17:09Z",
+    "reserveUsdAlSembrar": 2215680.1627,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "GhDZwoGGFveRbwbJtAWBNj3n4bPtXi3gAFyUqz5bx3Uc",
+    "name": "VIDA / SOL",
+    "dex": "pumpswap",
+    "baseToken": "13qp25B4TbLcFeYY1Rs27mug1fYKDmfCqkzfj9uwpump",
+    "createdAt": "2026-12-03T00:30:05Z",
+    "reserveUsdAlSembrar": 2211545.6014,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "6Pf6bq8geQTXQxJLK1LiNiTngfrSZsoccSTpRmk71bj2",
+    "name": "ACR / SOL",
+    "dex": "pumpswap",
+    "baseToken": "rZrkKKCCb7EV9LJp4adyrTyDuhzeobNucicwBkPpump",
+    "createdAt": "2026-12-04T06:14:28Z",
+    "reserveUsdAlSembrar": 629399.3196,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "8byXiiZKfJkahxBT89sBxck3zTNkSE4RXv5EC4Dg4Cbn",
+    "name": "NOAF / SOL",
+    "dex": "pumpswap",
+    "baseToken": "G1DebYVUStApCGbCEL4gdkecc9FWW8EVhe1omZZTpump",
+    "createdAt": "2026-12-04T01:43:08Z",
+    "reserveUsdAlSembrar": 597268.4139,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "FJs4LN9SpSUW5gdePMbBitncsLfh7ZvE7r4XaVUQ7LXt",
+    "name": "ANT / USDC",
+    "dex": "meteora",
+    "baseToken": "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe",
+    "createdAt": "2026-11-19T19:25:09Z",
+    "reserveUsdAlSembrar": 310610.0991,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "4FzPvKnUJpR8Tq9MAgsqGTymcHVQiEyRTKqetjb5UezN",
+    "name": "ACR / SOL",
+    "dex": "pumpswap",
+    "baseToken": "6ZyUWJmaQFAgg2RBFg1UHnSwLeY9VyvAtNgsEJixpump",
+    "createdAt": "2026-12-03T22:25:13Z",
+    "reserveUsdAlSembrar": 299618.4908,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "FnCC36i1QHNHcsmEK567QURFN4iAavFRvWJKpwUht6W",
+    "name": "FURTIVE / SOL",
+    "dex": "pumpswap",
+    "baseToken": "CyKoddiEPYvB76a2qnwyvwLD8pnXN6cN1QUJ5FH1MLgJ",
+    "createdAt": "2026-12-04T19:52:44Z",
+    "reserveUsdAlSembrar": 158631.3278,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "3qCiZdvg6GeU9jr3f57het9FDVuKej4zv5ZeJhmDmpXL",
+    "name": "Pois / SOL",
+    "dex": "pumpswap",
+    "baseToken": "CM65K38bqGePYkNQBjGRRDYMhyxgh9xTQg2HPQTFpump",
+    "createdAt": "2025-09-25T05:26:21Z",
+    "reserveUsdAlSembrar": 128325.5961,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "HTvjzsfX3yU6BUodCjZ5vZkUrAxMDTrBs3CJaq43ashR",
+    "name": "SOL / USDC",
+    "dex": "meteora",
+    "baseToken": "So11111111111111111111111111111111111111112",
+    "createdAt": "2026-05-01T00:00:00Z",
+    "reserveUsdAlSembrar": 127717.429,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "BW6QDjTJVoAZ54niFH7Wr7fcKBWcx6VHpmESXJ8FguUp",
+    "name": "QI / SOL",
+    "dex": "pumpswap",
+    "baseToken": "9xtn8md2dUVnbweTHaVGAD2TyNUayHDKHugv6H9npump",
+    "createdAt": "2026-12-04T02:33:37Z",
+    "reserveUsdAlSembrar": 120369.9453,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "BJ95wP5e4RmLJVcGd1KCG2L8k4tsSCQuik9DhBTGaGwv",
+    "name": "ABR / SOL",
+    "dex": "pumpswap",
+    "baseToken": "4qsoLNAv7EwPSuGMaMqU76wyVT5Be4h7Sg2AMdF7pump",
+    "createdAt": "2026-12-01T02:31:01Z",
+    "reserveUsdAlSembrar": 109107.6479,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "6QBZTrQjWFe5o57yVivdHbjizXoWRV4pw5nZ9iCSgBby",
+    "name": "Jesus / SOL",
+    "dex": "pumpswap",
+    "baseToken": "4nudep46jxo3zfFX17dtVGDSrw2PGGHuVioxXLbypump",
+    "createdAt": "2026-12-04T05:32:38Z",
+    "reserveUsdAlSembrar": 51095.814,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "4xhLMdWLPbwpjRhrCxz2XhjGzWMTFtqNzQNLPKYVRahX",
+    "name": "Chadmas / SOL",
+    "dex": "pumpswap",
+    "baseToken": "ACb7gZZvc73phDQfaLxUffHcdBymyiJsGCqioFQrpump",
+    "createdAt": "2026-11-30T06:34:25Z",
+    "reserveUsdAlSembrar": 29338.8153,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "DNbigxWkHfPoV3e2VXgdAFD1vNHu1tkhNB7qBxYAUFgc",
+    "name": "FUNNY / SOL",
+    "dex": "pumpswap",
+    "baseToken": "GVzhPxhxLNBvV7jQJBBa5RvzGexxm6PxcE2NGohLpump",
+    "createdAt": "2026-12-01T14:40:19Z",
+    "reserveUsdAlSembrar": 27666.3761,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "EsghL3sRhB8GjgjPV2Jv5hfmYjY5VskBR6s9Kf1pkLmR",
+    "name": "Jordglob / SOL",
+    "dex": "pumpswap",
+    "baseToken": "AwkjRLtSeoJ3mjdxATSpkG2z9oW4JP9L9dheqTp2pump",
+    "createdAt": "2026-12-04T01:05:27Z",
+    "reserveUsdAlSembrar": 8719.4409,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "5g4VqvwQkthhaqKLZeL7JzUkvxSKRXoVncozyB1c9797",
+    "name": "SNOWFALL / SOL",
+    "dex": "pumpswap",
+    "baseToken": "22QLkaa8ojmW2gq681VTAAeVKPMHwk4w56CVzXCNpump",
+    "createdAt": "2026-12-02T20:35:50Z",
+    "reserveUsdAlSembrar": 7155.6486,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "HcnmUwDt3bFLAQSyBbkaw7rN72KGH1pd6UnjxYjGiqjN",
+    "name": "QEPE / SOL",
+    "dex": "pumpswap",
+    "baseToken": "9D45aLoVt6eVoRq7119kKp28Msg7AQh8E7T7VRZJpump",
+    "createdAt": "2026-12-03T20:12:33Z",
+    "reserveUsdAlSembrar": 2492.9522,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "43gS1ZQJAFQYhnJcunkWrKxENaDgQYaPm1aCVTKBRC5R",
+    "name": "MARS / SOL",
+    "dex": "pumpswap",
+    "baseToken": "DunRxusqQj6xrqyaTEQ55hPVNPxpzYVobpGU5JFYpump",
+    "createdAt": "2026-12-03T03:47:30Z",
+    "reserveUsdAlSembrar": 1726.6273,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "C7UaS1vn83vEr3wwXJbJzS72PQxYmjEHLfbs1RVtMWUz",
+    "name": "Emmy / SOL",
+    "dex": "pumpswap",
+    "baseToken": "4CZuQ8DbAf7abPwuXCRA6gJxsQEyCHJrw3vhDahGpump",
+    "createdAt": "2026-12-04T03:46:29Z",
+    "reserveUsdAlSembrar": 1359.2415,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "FmqxfJ7kW6qUmyAj5JL6C9VgRBJhrnVvWfRS3q41wWDH",
+    "name": "GOTF / SOL",
+    "dex": "pumpswap",
+    "baseToken": "CnNQdDejM1sHi5i6hvSK8ciGw9PvrmSgQnKZANUPpump",
+    "createdAt": "2026-12-02T15:16:56Z",
+    "reserveUsdAlSembrar": 1309.697,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "C93uWhrbhG1N1RiFnBbjpaN4PjpyDVmWZLQVNZFrARWW",
+    "name": "SpaceX / SOL",
+    "dex": "pumpswap",
+    "baseToken": "H8FVLreFb5LcHkM2zaWDrQdHgZABmhRbtJgruTdppump",
+    "createdAt": "2026-12-04T12:17:25Z",
+    "reserveUsdAlSembrar": 1161.2381,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  },
+  {
+    "poolAddress": "HSUqxRsB19sTcNjxJG8oVTqoEuaz66jtsCxhJoNQGLLK",
+    "name": "Rockstar / SOL",
+    "dex": "pumpswap",
+    "baseToken": "DvqacbxTUbn9WnFbST1WV3k7aWhwap4iDsnSSrNRpump",
+    "createdAt": "2026-12-04T06:32:24Z",
+    "reserveUsdAlSembrar": 1158.5234,
+    "sembradoEn": "2026-12-05T00:35:00.692Z"
+  }
+]
