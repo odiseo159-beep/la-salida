@@ -22,7 +22,12 @@ import kotlinx.coroutines.flow.update
 import com.la_salida.datos.Api
 import com.la_salida.datos.LecturaDeSalida
 import com.la_salida.datos.PoolSemilla
+import com.la_salida.datos.Salud
+import com.la_salida.datos.Atribucion
 import kotlinx.coroutines.launch
+
+/** Largo de una firma ed25519, en bytes. */
+private const val LARGO_FIRMA = 64
 
 data class WalletUiState(
     val address: String? = null,
@@ -41,6 +46,8 @@ data class SalidaUiState(
     val llaveAnalyst: Boolean? = null,
     val sinLlaveFalta: List<String> = emptyList(),
     val vigilados: List<String> = emptyList(),
+    /** A quién hay que atribuir los datos. La manda el proxy. */
+    val atribucion: Atribucion? = null,
     val firmando: Boolean = false,
     val error: String? = null,
 )
@@ -53,7 +60,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // wallets can verify your app identity: https://docs.solanamobile.com/android-native/using_mobile_wallet_adapter
     private val seekerConnect = SeekerConnect(
         SeekerConnectConfig(
-            identity = DappIdentity("La Salida", "https://yourdapp.com", "favicon.ico"),
+            // Esto es lo que la billetera le muestra a la persona cuando pide
+            // permiso: tiene que ser una direccion real y nuestra, no el
+            // marcador de posicion de la plantilla.
+            identity = DappIdentity(
+                "La Salida",
+                "https://github.com/odiseo159-beep/la-salida",
+                "favicon.ico",
+            ),
             chain = "solana:devnet",
         ),
         MwaSeekerLink(application),
@@ -85,13 +99,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         try {
             // La salud se consulta a la vez para poder decir, en la propia
             // pantalla, qué no se va a poder mirar y por qué.
-            val (llave, falta) = runCatching { api.salud() }.getOrElse { true to emptyList() }
+            val salud = runCatching { api.salud() }
+                .getOrElse { Salud(llaveAnalyst = true, falta = emptyList(), atribucion = null) }
             _salida.update {
                 it.copy(
                     semilla = api.semilla(),
                     cargandoSemilla = false,
-                    llaveAnalyst = llave,
-                    sinLlaveFalta = falta,
+                    llaveAnalyst = salud.llaveAnalyst,
+                    sinLlaveFalta = salud.falta,
+                    atribucion = salud.atribucion,
                 )
             }
         } catch (e: Exception) {
@@ -148,9 +164,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         try {
             // El mensaje lo arma el servidor, no la app.
             val (fecha, mensaje) = api.mensajeDeWatchlist(direccion, pools)
-            val firma = seekerConnect
+            // Mobile Wallet Adapter no devuelve la firma sola: devuelve el
+            // mensaje con la firma pegada al final (mensaje || firma, 64 bytes
+            // por cada direccion que firmo). Hay que recortarla.
+            val firmado = seekerConnect
                 .signMessages(host, listOf(direccion), listOf(mensaje.encodeToByteArray()))
                 .single()
+            if (firmado.size < LARGO_FIRMA) {
+                throw IllegalStateException(
+                    "La billetera devolvio ${firmado.size} bytes; una firma tiene $LARGO_FIRMA.",
+                )
+            }
+            val firma = firmado.copyOfRange(firmado.size - LARGO_FIRMA, firmado.size)
             val guardados = api.guardarWatchlist(
                 direccion = direccion,
                 pools = pools,

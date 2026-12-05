@@ -34,6 +34,28 @@ const KEY = process.env.COINGECKO_API_KEY || "";
 export const hasKey = KEY.length > 0;
 export const fuenteDatos = hasKey ? "coingecko" : "geckoterminal_publica";
 
+// La atribucion que piden las reglas de uso de la marca, en las palabras que
+// ellos aprueban y con el enlace que les corresponde:
+// https://brand.coingecko.com/resources/attribution-guide
+//
+// Cambia segun por donde salieron los datos, porque atribuir CoinGecko a datos
+// de otro proveedor esta prohibido por esa misma guia. Y se manda al cliente en
+// vez de escribirla en la app, para que no se pueda quedar desfasada de la
+// fuente real.
+//
+// La app la muestra pegada a los datos, que es donde la guia la quiere.
+export const atribucion = hasKey
+  ? {
+      texto: "Powered by CoinGecko API",
+      enlace: "https://www.coingecko.com/en/api/",
+      proveedor: "CoinGecko",
+    }
+  : {
+      texto: "On-chain data provided by GeckoTerminal",
+      enlace: "https://www.geckoterminal.com",
+      proveedor: "GeckoTerminal",
+    };
+
 const cache = new Map();
 
 function cacheGet(key) {

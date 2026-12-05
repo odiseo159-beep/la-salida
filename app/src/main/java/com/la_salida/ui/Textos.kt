@@ -128,12 +128,30 @@ object Textos {
         )
     }
 
+    /**
+     * La ventana de tiempo, dicha en el idioma de quien mira.
+     *
+     * El proxy manda la llave cruda de la API (m5, h1, h6, h24) y no una frase,
+     * porque una frase viajaria en castellano tambien para quien lee en ingles.
+     */
+    private fun ventana(clave: String?, i: Idioma): String = when (clave) {
+        "m5" -> if (i == Idioma.ES) "5 minutos" else "5 minutes"
+        "m15" -> if (i == Idioma.ES) "15 minutos" else "15 minutes"
+        "m30" -> if (i == Idioma.ES) "30 minutos" else "30 minutes"
+        "h1" -> if (i == Idioma.ES) "1 hora" else "1 hour"
+        "h6" -> if (i == Idioma.ES) "6 horas" else "6 hours"
+        "h24" -> if (i == Idioma.ES) "24 horas" else "24 hours"
+        null -> ""
+        // Una ventana que no conocemos se muestra tal cual antes que mentir.
+        else -> clave
+    }
+
     private fun presionDeVenta(h: Hallazgo, i: Idioma): TextoHallazgo {
         val corto = h.dbl("shareCorto") ?: 0.0
         val largo = h.dbl("shareLargo") ?: 0.0
         val vc = h.lng("vendedoresCorto")
         val cc = h.lng("compradoresCorto")
-        val ventanaCorta = h.str("ventanaCorta") ?: ""
+        val ventanaCorta = ventana(h.str("ventanaCorta"), i)
         val salto = corto - largo >= 0.10
         return if (i == Idioma.ES) TextoHallazgo(
             when {

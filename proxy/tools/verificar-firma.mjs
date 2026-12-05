@@ -10,6 +10,7 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import {
   base58ADatos,
   fechaDentroDeVentana,
+  firmaDelPayload,
   firmaValida,
   mensajeDeWatchlist,
 } from "../src/firma.js";
@@ -102,6 +103,45 @@ comprobar(
 comprobar(
   "rechaza una fecha del futuro",
   !fechaDentroDeVentana(new Date(Date.now() + 60 * 60_000).toISOString()),
+);
+
+// --- lo que devuelve de verdad Mobile Wallet Adapter ---
+//
+// `sign_messages` no devuelve la firma sola: devuelve el mensaje con la firma
+// pegada al final. Si el servidor solo aceptara 64 bytes, cada POST de la app
+// daría 400. Esto comprueba que acepta el payload entero y que no acepta una
+// firma pegada a OTRO texto.
+const firmaCruda = sign(null, Buffer.from(mensaje, "utf8"), privateKey);
+const payloadMwa = Buffer.concat([Buffer.from(mensaje, "utf8"), firmaCruda]);
+
+comprobar(
+  "acepta el payload de MWA (mensaje || firma)",
+  firmaValida({ direccion, mensaje, firmaBase58: datosABase58(payloadMwa) }),
+);
+comprobar(
+  "la firma recortada del payload son los últimos 64 bytes",
+  Buffer.compare(firmaDelPayload(payloadMwa, mensaje), firmaCruda) === 0,
+);
+comprobar(
+  "rechaza un payload con otro prefijo",
+  !firmaValida({
+    direccion,
+    mensaje,
+    firmaBase58: datosABase58(
+      Buffer.concat([
+        Buffer.from("otro texto que no es el mensaje".padEnd(mensaje.length, "."), "utf8"),
+        firmaCruda,
+      ]),
+    ),
+  }),
+);
+comprobar(
+  "rechaza un payload de largo raro",
+  !firmaValida({
+    direccion,
+    mensaje,
+    firmaBase58: datosABase58(Buffer.concat([payloadMwa, Buffer.from([0])])),
+  }),
 );
 
 console.log();

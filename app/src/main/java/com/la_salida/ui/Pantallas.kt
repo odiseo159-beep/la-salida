@@ -1,5 +1,7 @@
 package com.la_salida.ui
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,6 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.la_salida.SalidaUiState
+import androidx.compose.ui.platform.LocalContext
+import com.la_salida.datos.Atribucion
 import com.la_salida.datos.Hallazgo
 import com.la_salida.datos.Nivel
 import com.la_salida.datos.PoolSemilla
@@ -93,6 +97,7 @@ fun PantallaSalida(
                 pools = estado.semilla,
                 vigilados = estado.vigilados,
                 idioma = idioma,
+                atribucion = estado.atribucion,
                 onAbrir = onAbrirPool,
                 onAlternarVigilado = onAlternarVigilado,
             )
@@ -130,6 +135,7 @@ private fun ListaDePools(
     pools: List<PoolSemilla>,
     vigilados: List<String>,
     idioma: Idioma,
+    atribucion: Atribucion?,
     onAbrir: (String) -> Unit,
     onAlternarVigilado: (String) -> Unit,
 ) {
@@ -173,6 +179,8 @@ private fun ListaDePools(
                 }
             }
         }
+
+        item { RenglonDeAtribucion(atribucion) }
     }
 }
 
@@ -239,6 +247,8 @@ private fun DetalleDelPool(
                     )
                 }
             }
+
+            item { RenglonDeAtribucion(lectura.atribucion) }
         }
     }
 }
@@ -260,10 +270,17 @@ private fun FilaHallazgo(h: Hallazgo, idioma: Idioma) {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = NEUTRO)
                 }
                 // La fuente se muestra siempre. Un número sin su origen no sirve
-                // para decidir si sales o no.
-                h.fuente?.let {
+                // para decidir si sales o no. Va el endpoint y los campos
+                // exactos: con eso cualquiera puede ir a comprobar la cifra.
+                h.fuente?.let { f ->
                     Text(
-                        it,
+                        buildString {
+                            append(f.endpoint)
+                            if (f.campos.isNotEmpty()) {
+                                append("  ")
+                                append(f.campos.joinToString(", "))
+                            }
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = NEUTRO,
                         fontFamily = FontFamily.Monospace,
@@ -280,6 +297,35 @@ private fun FilaHallazgo(h: Hallazgo, idioma: Idioma) {
             }
         }
     }
+}
+
+/**
+ * La atribucion que piden las reglas de uso de la marca de CoinGecko: en sus
+ * palabras, con su enlace y pegada a los datos, no escondida en un "acerca de".
+ * Por eso aparece tanto bajo la lista como bajo el detalle de un pool.
+ *
+ * El texto lo manda el proxy, que es el unico que sabe si los datos salieron de
+ * CoinGecko o de la API publica de GeckoTerminal.
+ */
+@Composable
+fun RenglonDeAtribucion(atribucion: Atribucion?, modifier: Modifier = Modifier) {
+    if (atribucion == null) return
+    val contexto = LocalContext.current
+    Text(
+        atribucion.texto,
+        style = MaterialTheme.typography.labelSmall,
+        color = NEUTRO,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp, bottom = 4.dp)
+            .clickable {
+                runCatching {
+                    contexto.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(atribucion.enlace)),
+                    )
+                }
+            },
+    )
 }
 
 @Composable

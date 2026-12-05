@@ -96,6 +96,7 @@ const rutas = {
       ok: true,
       llaveAnalyst: cg.hasKey,
       fuenteDatos: cg.fuenteDatos,
+      atribucion: cg.atribucion,
       // Sin llave la app sigue funcionando: la presión de venta, la reserva y la
       // edad del pool salen de la API pública. Lo que falta son los eventos de
       // liquidez y la concentración.
@@ -105,7 +106,7 @@ const rutas = {
   },
 
   "GET /v1/semilla": async (_url, res) => {
-    json(res, 200, { pools: await leerSemilla() });
+    json(res, 200, { pools: await leerSemilla(), atribucion: cg.atribucion });
   },
 
   "GET /v1/exit": async (url, res) => {
@@ -123,7 +124,10 @@ const rutas = {
       cg.liquidityEvents(red, direccion, { desde: Date.now() - 24 * 3600 * 1000 }),
       pool.baseToken ? cg.topHolders(red, pool.baseToken) : Promise.resolve(null),
     ]);
-    json(res, 200, lecturaDeSalida(pool, { posicionUsd: tamano, eventos, holders }));
+    json(res, 200, {
+      ...lecturaDeSalida(pool, { posicionUsd: tamano, eventos, holders }),
+      atribucion: cg.atribucion,
+    });
   },
 
   // El mensaje exacto que hay que firmar. La app lo pide en vez de armarlo por
@@ -182,6 +186,7 @@ const rutas = {
     const lectura = lecturaDeSalida(elegido, { posicionUsd: tamano, eventos, holders });
     json(res, 200, {
       ...lectura,
+      atribucion: cg.atribucion,
       otrosPools: pools.length - 1,
       nota:
         pools.length > 1

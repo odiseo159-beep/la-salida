@@ -93,11 +93,15 @@ class Api(private val base: String = BuildConfig.PROXY_URL) {
         (0 until pools.length()).map { pools.getString(it) }
     }
 
-    /** Dice si el proxy está vivo y si tiene llave Analyst. */
-    suspend fun salud(): Pair<Boolean, List<String>> = withContext(Dispatchers.IO) {
+    /** Dice si el proxy está vivo, si tiene llave Analyst y a quién atribuir. */
+    suspend fun salud(): Salud = withContext(Dispatchers.IO) {
         val o = obtener("/health")
         val falta = o.optJSONArray("sinLlaveFalta") ?: JSONArray()
-        o.optBoolean("llaveAnalyst") to (0 until falta.length()).map { falta.getString(it) }
+        Salud(
+            llaveAnalyst = o.optBoolean("llaveAnalyst"),
+            falta = (0 until falta.length()).map { falta.getString(it) },
+            atribucion = aAtribucion(o.optJSONObject("atribucion")),
+        )
     }
 
     private fun obtener(ruta: String): JSONObject {
@@ -170,7 +174,20 @@ class Api(private val base: String = BuildConfig.PROXY_URL) {
                 Faltante(f.optString("id"), f.optString("razon"))
             },
             medidoEn = o.optStringOrNull("medidoEn"),
+            atribucion = aAtribucion(o.optJSONObject("atribucion")),
         )
+    }
+
+    /**
+     * La atribucion viene del proxy y no se arma aqui: la app no sabe si los
+     * datos salieron de CoinGecko o de la API publica de GeckoTerminal, y
+     * atribuirselos al equivocado esta prohibido por la guia de marca.
+     */
+    private fun aAtribucion(o: JSONObject?): Atribucion? {
+        if (o == null) return null
+        val texto = o.optStringOrNull("texto") ?: return null
+        val enlace = o.optStringOrNull("enlace") ?: return null
+        return Atribucion(texto = texto, enlace = enlace)
     }
 
     private fun aHallazgo(o: JSONObject): Hallazgo {
@@ -180,7 +197,7 @@ class Api(private val base: String = BuildConfig.PROXY_URL) {
             id = o.optString("id"),
             nivel = Nivel.de(o.optStringOrNull("level")),
             valor = o.optDoubleOrNull("valor"),
-            fuente = o.optStringOrNull("fuente"),
+            fuente = aFuente(o.optJSONObject("fuente")),
             datos = datos?.let { d -> d.keys().asSequence().associateWith { d.get(it) } } ?: emptyMap(),
             evidencia = ev?.let {
                 Evidencia(
@@ -190,6 +207,17 @@ class Api(private val base: String = BuildConfig.PROXY_URL) {
                     usd = it.optDoubleOrNull("usd"),
                 )
             },
+        )
+    }
+
+    private fun aFuente(o: JSONObject?): Fuente? {
+        if (o == null) return null
+        val endpoint = o.optStringOrNull("endpoint") ?: return null
+        val campos = o.optJSONArray("campos")
+        return Fuente(
+            endpoint = endpoint,
+            campos = (0 until (campos?.length() ?: 0)).mapNotNull { campos?.optString(it) },
+            plan = o.optStringOrNull("plan"),
         )
     }
 

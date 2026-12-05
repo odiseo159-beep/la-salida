@@ -9,6 +9,9 @@ import { createPublicKey, verify } from "node:crypto";
 
 const ALFABETO = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 
+/** Largo de una firma ed25519, en bytes. */
+export const LARGO_FIRMA = 64;
+
 /** Decodifica base58 (el de Bitcoin y Solana) a bytes. */
 export function base58ADatos(texto) {
   if (typeof texto !== "string" || texto.length === 0) {
@@ -53,6 +56,35 @@ function llavePublicaDesdeBase58(direccion) {
 }
 
 /**
+ * Saca la firma de lo que devuelve la billetera.
+ *
+ * Mobile Wallet Adapter no devuelve la firma sola. Su método `sign_messages`
+ * devuelve `signed_payloads`, y cada uno es el MENSAJE con las firmas pegadas
+ * al final:
+ *
+ *     mensaje || firma1 || firma2 || ...
+ *
+ * (Se puede leer en la librería: el camino `signMessagesDetached` reconstruye
+ * las partes restando 64 * nDirecciones al largo del payload y cortando cada
+ * firma con copyOfRange desde ahí. Ver mobile-wallet-adapter-clientlib 2.1.1,
+ * MobileWalletAdapterClient$SignMessagesFuture.)
+ *
+ * La app recorta los últimos 64 bytes antes de mandar. Pero si llega el payload
+ * entero igual se acepta, con una condición: el prefijo tiene que ser
+ * exactamente el mensaje que esperábamos. Así una firma que viene pegada a otro
+ * texto no entra por esta puerta.
+ *
+ * Devuelve el Buffer de 64 bytes, o null si no hay forma de leerlo.
+ */
+export function firmaDelPayload(datos, mensaje) {
+  if (datos.length === LARGO_FIRMA) return datos;
+  const esperado = Buffer.from(mensaje, "utf8");
+  if (datos.length !== esperado.length + LARGO_FIRMA) return null;
+  if (!datos.subarray(0, esperado.length).equals(esperado)) return null;
+  return datos.subarray(esperado.length);
+}
+
+/**
  * ¿Firmó esa billetera ese mensaje?
  * Devuelve true o false; nunca lanza por una firma mal formada, porque una
  * firma basura es un "no" y no un error del servidor.
@@ -60,8 +92,8 @@ function llavePublicaDesdeBase58(direccion) {
 export function firmaValida({ direccion, mensaje, firmaBase58 }) {
   try {
     const llave = llavePublicaDesdeBase58(direccion);
-    const firma = base58ADatos(firmaBase58);
-    if (firma.length !== 64) return false;
+    const firma = firmaDelPayload(base58ADatos(firmaBase58), mensaje);
+    if (firma === null) return false;
     return verify(null, Buffer.from(mensaje, "utf8"), llave, firma);
   } catch {
     return false;

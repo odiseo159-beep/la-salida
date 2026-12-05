@@ -57,6 +57,33 @@ const DEX_PRODUCTO_CONSTANTE = new Set([
 
 // Los únicos DEX de Solana con eventos de liquidez en CoinGecko. Cualquier otro
 // devuelve 400, y eso es un hecho sobre el pool, no una falla.
+// De donde sale cada numero.
+//
+// Va en datos estructurados y no en prosa por dos razones. Una: la frase la
+// escribe la app, en el idioma de quien mira, y una fuente en espanol se veria
+// en espanol tambien en ingles. Dos: los nombres de endpoint y de campo son los
+// de la documentacion, iguales en todo idioma, asi que un juez puede tomar esta
+// cadena, ir al endpoint y verificar el numero.
+//
+// `plan` dice que plan hace falta; sin el, el hallazgo no aparece y en su lugar
+// va un faltante que lo explica.
+const FUENTE = {
+  poolsMulti: (campos) => ({
+    endpoint: "/networks/{network}/pools/multi/{addresses}",
+    campos,
+  }),
+  eventos: (campos) => ({
+    endpoint: "/networks/{network}/pools/{pool_address}/liquidity_events",
+    campos,
+    plan: "analyst",
+  }),
+  topHolders: (campos) => ({
+    endpoint: "/networks/{network}/tokens/{token_address}/top_holders",
+    campos,
+    plan: "analyst",
+  }),
+};
+
 export const DEX_CON_EVENTOS = new Set(["pumpswap", "meteora-damm-v2"]);
 
 // Orden de importancia para elegir el titular. Lo primero manda.
@@ -126,7 +153,7 @@ export function lecturaDeSalida(pool, opciones = {}) {
       impactoNota: esProductoConstante
         ? "Estimación de producto constante, no una cotización. La cifra real sale de cotizar el swap."
         : `${pool.dex ?? "este DEX"} usa liquidez concentrada: la reserva total no dice la profundidad al precio de hoy. No estimamos impacto.`,
-      fuente: "reserve_in_usd del pool (GeckoTerminal, sin llave)",
+      fuente: FUENTE.poolsMulti(["reserve_in_usd"]),
     });
   } else if (pool.reserveUsd) {
     hallazgos.push({
@@ -136,7 +163,7 @@ export function lecturaDeSalida(pool, opciones = {}) {
       detalle: "Dinos cuánto quieres sacar y te decimos qué porcentaje del pool es.",
       valor: pool.reserveUsd,
       datos: { reservaUsd: pool.reserveUsd },
-      fuente: "reserve_in_usd del pool (GeckoTerminal, sin llave)",
+      fuente: FUENTE.poolsMulti(["reserve_in_usd"]),
     });
   }
 
@@ -172,7 +199,12 @@ export function lecturaDeSalida(pool, opciones = {}) {
         esperadas6: Math.round(apagon.esperadas6),
         ritmo: apagon.ritmo,
       },
-      fuente: "transactions del pool: operaciones de 6 h contra el ritmo de 24 h",
+      fuente: FUENTE.poolsMulti([
+        "transactions.h6.buys",
+        "transactions.h6.sells",
+        "transactions.h24.buys",
+        "transactions.h24.sells",
+      ]),
     });
   } else if (!ventana) {
     const u24 = Number(pool.transactions?.h24?.unique_traders ?? 0);
@@ -187,11 +219,12 @@ export function lecturaDeSalida(pool, opciones = {}) {
         "Un pool que casi no se mueve es un pool del que cuesta salir: no hay quien te compre.",
       valor: u24,
       datos: { participantes24: u24 },
-      fuente: "transactions del pool, participantes únicos en 24 h",
+      fuente: FUENTE.poolsMulti(["transactions.h24.unique_traders"]),
     });
   }
   if (ventana) {
-    const { corto, largo, nombreCorto, nombreLargo, datosCorto, datosLargo } = ventana;
+    const { corto, largo, claveCorta, claveLarga, nombreCorto, nombreLargo, datosCorto, datosLargo } =
+      ventana;
     const u = UMBRALES.vendedores;
     const salto = corto - largo;
     const level =
@@ -216,14 +249,19 @@ export function lecturaDeSalida(pool, opciones = {}) {
       datos: {
         shareCorto: corto,
         shareLargo: largo,
-        ventanaCorta: nombreCorto,
-        ventanaLarga: nombreLargo,
+        ventanaCorta: claveCorta,
+        ventanaLarga: claveLarga,
         vendedoresCorto: Number(datosCorto.sellers ?? 0),
         compradoresCorto: Number(datosCorto.buyers ?? 0),
         vendedoresLargo: Number(datosLargo.sellers ?? 0),
         compradoresLargo: Number(datosLargo.buyers ?? 0),
       },
-      fuente: `transactions del pool, vendedores y compradores ÚNICOS en ${nombreCorto} contra ${nombreLargo} (no número de operaciones, que los bots inflan)`,
+      fuente: FUENTE.poolsMulti([
+        `transactions.${claveCorta}.buyers`,
+        `transactions.${claveCorta}.sellers`,
+        `transactions.${claveLarga}.buyers`,
+        `transactions.${claveLarga}.sellers`,
+      ]),
     });
   }
 
@@ -247,7 +285,7 @@ export function lecturaDeSalida(pool, opciones = {}) {
       valor: horas,
       umbral: UMBRALES.edadHoras,
       datos: { horas, creadoEn: pool.createdAt },
-      fuente: "pool_created_at (GeckoTerminal, sin llave)",
+      fuente: FUENTE.poolsMulti(["pool_created_at"]),
     });
   }
 
@@ -295,7 +333,7 @@ export function lecturaDeSalida(pool, opciones = {}) {
           completo: eventos.completo !== false,
         },
         evidencia: mayor ? { txHash: mayor.txHash, from: mayor.from, at: mayor.at, usd: mayor.usd } : null,
-        fuente: "liquidity_events del pool (CoinGecko, plan Analyst)",
+        fuente: FUENTE.eventos(["kind", "volume_in_usd", "tx_hash", "block_timestamp"]),
       });
     }
 
@@ -325,7 +363,7 @@ export function lecturaDeSalida(pool, opciones = {}) {
           en: salida.at,
         },
         evidencia: { txHash: salida.txHash, from: salida.from, at: salida.at, usd: salida.usd },
-        fuente: "liquidity_events del pool, comparando tx_from_address de add contra remove",
+        fuente: FUENTE.eventos(["kind", "tx_from_address", "volume_in_usd"]),
       });
     }
   }
@@ -358,7 +396,7 @@ export function lecturaDeSalida(pool, opciones = {}) {
         valor: top10,
         umbral: u,
         datos: { top10, cuantos: Math.min(10, holders.holders.length) },
-        fuente: "top_holders del token (CoinGecko, plan Analyst). Solo el valor de hoy: este endpoint no tiene historia.",
+        fuente: FUENTE.topHolders(["holders[].percentage"]),
       });
     }
   }
@@ -451,6 +489,11 @@ function elegirVentana(transactions) {
     return {
       corto,
       largo,
+      // Las llaves crudas de la API (m5, h1, h6, h24) viajan al cliente; las
+      // etiquetas en castellano se quedan aqui, para el `detalle` que solo lee
+      // quien mira el JSON. La app traduce la llave al idioma de quien mira.
+      claveCorta: c,
+      claveLarga: l,
       nombreCorto: ETIQUETA[c],
       nombreLargo: ETIQUETA[l],
       datosCorto: dc,
