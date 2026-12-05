@@ -73,7 +73,7 @@ const rutas = {
     if (!pool) return json(res, 404, { error: "No encontramos ese pool." });
 
     const [eventos, holders] = await Promise.all([
-      cg.liquidityEvents(red, direccion),
+      cg.liquidityEvents(red, direccion, { desde: Date.now() - 24 * 3600 * 1000 }),
       pool.baseToken ? cg.topHolders(red, pool.baseToken) : Promise.resolve(null),
     ]);
     json(res, 200, lecturaDeSalida(pool, { posicionUsd: tamano, eventos, holders }));
@@ -93,7 +93,7 @@ const rutas = {
     const elegido = pools.slice().sort((a, b) => (b.reserveUsd ?? 0) - (a.reserveUsd ?? 0))[0];
 
     const [eventos, holders] = await Promise.all([
-      cg.liquidityEvents(red, elegido.poolAddress),
+      cg.liquidityEvents(red, elegido.poolAddress, { desde: Date.now() - 24 * 3600 * 1000 }),
       cg.topHolders(red, token),
     ]);
     const lectura = lecturaDeSalida(elegido, { posicionUsd: tamano, eventos, holders });

@@ -14,33 +14,58 @@ export const UMBRALES = {
   liquidezRetirada: { alarma: 0.25, atencion: 0.10 },
   // Porcentaje del suministro en las 10 mayores billeteras.
   concentracion: { alarma: 0.50, atencion: 0.30 },
+  // Para avisar de "la misma billetera que puso la liquidez la retiró", el
+  // retiro tiene que ser grande respecto de la reserva. Sin este piso avisaría
+  // de cualquier proveedor de liquidez que rebalancea, que es casi todos.
+  mismoQuePuso: { minimoSobreReserva: 0.05 },
   // Edad del pool.
   edadHoras: { atencion: 24 },
   // Apagón: operaciones de las últimas 6 h contra el ritmo que marcan las 24 h.
-  // Debajo de este porcentaje del ritmo esperado, el pool se apagó.
-  apagon: { ritmo: 0.10, operacionesMinimas24: 200 },
+  // Tres condiciones, no una. El ritmo solo no alcanza: un pool con 1.600
+  // operaciones en 6 horas sigue vivo aunque su ritmo haya caído al 6 %, así
+  // que hace falta un piso ABSOLUTO. Y un pool de menos de 24 h se compararía
+  // contra su propio estallido de lanzamiento, que no es justo.
+  apagon: {
+    ritmoAlarma: 0.10,
+    ritmoAtencion: 0.25,
+    operacionesMaximas6: 100,
+    operacionesMinimas24: 2000,
+    edadMinimaHoras: 24,
+  },
 };
 
 // DEX de producto constante, donde la reserva total sí dice algo de la profundidad.
-// En los de liquidez concentrada (CLMM) la reserva NO se traduce así, y por eso
-// ahí no estimamos impacto: decimos que no podemos.
+// En los de liquidez concentrada la reserva NO se traduce así, y por eso ahí no
+// estimamos impacto: decimos que no podemos.
+// Ids verificados contra /networks/solana/dexes. Ojo: en Solana `orca` son
+// Whirlpools y `meteora` es DLMM — las dos son concentradas, no producto
+// constante. `meteora-damm-v2` es un id APARTE de `meteora`.
 const DEX_PRODUCTO_CONSTANTE = new Set([
   "pumpswap",
+  "pump-fun",
   "raydium",
-  "meteora",
   "meteora-damm-v2",
-  "orca-whirlpool-v1",
+  "fluxbeam",
+  "saros-amm",
+  "raydium-launchlab",
 ]);
 
+// Los únicos DEX de Solana con eventos de liquidez en CoinGecko. Cualquier otro
+// devuelve 400, y eso es un hecho sobre el pool, no una falla.
+export const DEX_CON_EVENTOS = new Set(["pumpswap", "meteora-damm-v2"]);
+
 // Orden de importancia para elegir el titular. Lo primero manda.
+// `mismo_que_puso_retiro` y `liquidez_retirada` van DESPUÉS de lo demás a
+// propósito: dependen de la llave Analyst y todavía no se han visto correr
+// contra eventos reales. Suben al frente cuando estén comprobados.
 const PRIORIDAD = [
-  "mismo_que_puso_retiro",
-  "liquidez_retirada",
   "se_apago",
   "salida_vs_pool",
   "pool_inactivo",
   "concentracion",
   "presion_de_venta",
+  "mismo_que_puso_retiro",
+  "liquidez_retirada",
   "edad_del_pool",
   "tamano_pool",
 ];
@@ -113,18 +138,27 @@ export function lecturaDeSalida(pool, opciones = {}) {
   // 1 comprador y 0 vendedores en 5 minutos daría "0% vendiendo", que suena
   // tranquilizador y no dice nada. Así que se exige muestra mínima y, si la
   // ventana corta es muy delgada, se usa una más larga.
+  const edadHoras = pool.createdAt
+    ? (ahora.getTime() - new Date(pool.createdAt).getTime()) / 3_600_000
+    : null;
   const ventana = elegirVentana(pool.transactions);
-  const apagon = detectarApagon(pool.transactions);
+  const apagon = detectarApagon(pool.transactions, edadHoras);
   if (apagon) {
     // El caso que importa: miles de operaciones en el día y casi ninguna ahora.
     // Quien mira el volumen de 24 h cree que hay salida. Ya no hay.
     hallazgos.push({
       id: "se_apago",
-      level: "alarma",
-      titular: `Este pool se apagó: ${apagon.operaciones24.toLocaleString("es-PE")} operaciones en 24 horas y ${apagon.operaciones6} en las últimas 6.`,
-      detalle: `Al ritmo del día habría unas ${Math.round(apagon.esperadas6).toLocaleString("es-PE")} en 6 horas. Hubo ${apagon.operaciones6}. El volumen de 24 horas que ves ya no dice nada de si puedes salir hoy.`,
+      level: apagon.nivel,
+      titular:
+        apagon.nivel === "alarma"
+          ? `Este pool se apagó: ${apagon.operaciones24.toLocaleString("es-PE")} operaciones en 24 horas y ${apagon.operaciones6} en las últimas 6.`
+          : `El movimiento está cayendo: ${apagon.operaciones6.toLocaleString("es-PE")} operaciones en 6 horas, contra las ${Math.round(apagon.esperadas6).toLocaleString("es-PE")} que marcaría el ritmo del día.`,
+      detalle:
+        apagon.nivel === "alarma"
+          ? `Al ritmo del día habría unas ${Math.round(apagon.esperadas6).toLocaleString("es-PE")} en 6 horas. Hubo ${apagon.operaciones6}. El volumen de 24 horas que ves ya no dice nada de si puedes salir hoy.`
+          : "Sigue operándose, pero más lento que hace unas horas. El volumen de 24 horas te va a sonar mejor de lo que está.",
       valor: apagon.ritmo,
-      umbral: { alarma: UMBRALES.apagon.ritmo },
+      umbral: UMBRALES.apagon,
       fuente: "transactions del pool: operaciones de 6 h contra el ritmo de 24 h",
     });
   } else if (!ventana) {
@@ -170,8 +204,8 @@ export function lecturaDeSalida(pool, opciones = {}) {
   }
 
   // ---- 3. Edad del pool ----
-  if (pool.createdAt) {
-    const horas = (ahora.getTime() - new Date(pool.createdAt).getTime()) / 3_600_000;
+  if (edadHoras !== null) {
+    const horas = edadHoras;
     const level = horas < UMBRALES.edadHoras.atencion ? "atencion" : "info";
     hallazgos.push({
       id: "edad_del_pool",
@@ -234,15 +268,22 @@ export function lecturaDeSalida(pool, opciones = {}) {
 
     // El patrón clásico: quien puso la liquidez es quien la sacó.
     const quienAgrego = new Set(eventos.events.filter((e) => e.kind === "add").map((e) => e.from));
+    const minimo = (pool.reserveUsd ?? 0) * UMBRALES.mismoQuePuso.minimoSobreReserva;
     const salida = eventos.events
-      .filter((e) => e.kind === "remove" && quienAgrego.has(e.from))
+      .filter(
+        (e) =>
+          e.kind === "remove" &&
+          quienAgrego.has(e.from) &&
+          (e.usd ?? 0) >= minimo &&
+          minimo > 0,
+      )
       .sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0))[0];
     if (salida) {
       hallazgos.push({
         id: "mismo_que_puso_retiro",
         level: "alarma",
         titular: "La misma billetera que puso la liquidez la retiró.",
-        detalle: `${salida.from.slice(0, 4)}…${salida.from.slice(-4)} sacó ${usd(salida.usd)} el ${new Date(salida.at).toISOString().slice(0, 16).replace("T", " ")} UTC.`,
+        detalle: `${salida.from.slice(0, 4)}…${salida.from.slice(-4)} sacó ${usd(salida.usd)} el ${new Date(salida.at).toISOString().slice(0, 16).replace("T", " ")} UTC. Es ${pct((salida.usd ?? 0) / (pool.reserveUsd || 1))} de lo que el pool tiene hoy.`,
         valor: salida.usd,
         evidencia: { txHash: salida.txHash, from: salida.from, at: salida.at, usd: salida.usd },
         fuente: "liquidity_events del pool, comparando tx_from_address de add contra remove",
@@ -314,18 +355,32 @@ export function lecturaDeSalida(pool, opciones = {}) {
  * billetera aparece en varias ventanas), así que solo las operaciones permiten
  * comparar un ritmo contra otro.
  */
-function detectarApagon(transactions) {
+function detectarApagon(transactions, edadHoras) {
+  const u = UMBRALES.apagon;
   const h24 = transactions?.h24;
   const h6 = transactions?.h6;
   if (!h24 || !h6) return null;
   const operaciones24 = Number(h24.buys ?? 0) + Number(h24.sells ?? 0);
   const operaciones6 = Number(h6.buys ?? 0) + Number(h6.sells ?? 0);
-  if (operaciones24 < UMBRALES.apagon.operacionesMinimas24) return null;
+  if (operaciones24 < u.operacionesMinimas24) return null;
   const esperadas6 = operaciones24 * 0.25;
   if (esperadas6 <= 0) return null;
   const ritmo = operaciones6 / esperadas6;
-  if (ritmo >= UMBRALES.apagon.ritmo) return null;
-  return { operaciones24, operaciones6, esperadas6, ritmo };
+
+  // Alarma: se apagó de verdad. No depende del ritmo ni de la edad, sino del
+  // hecho absoluto de que ya casi nadie opera. Un pool con 1 operación en 6
+  // horas está muerto tenga 3 horas o 3 meses de vida, y el estallido de
+  // lanzamiento no es excusa para no decirlo.
+  if (ritmo < u.ritmoAlarma && operaciones6 < u.operacionesMaximas6) {
+    return { nivel: "alarma", operaciones24, operaciones6, esperadas6, ritmo };
+  }
+  // Atención: solo cayó el ritmo, y sigue habiendo movimiento. Esta sí es una
+  // comparación contra el día, así que un pool recién nacido queda fuera: se
+  // estaría comparando contra su propio lanzamiento.
+  if (ritmo < u.ritmoAtencion && (edadHoras === null || edadHoras >= u.edadMinimaHoras)) {
+    return { nivel: "atencion", operaciones24, operaciones6, esperadas6, ritmo };
+  }
+  return null;
 }
 
 // Participantes únicos mínimos para que el porcentaje de vendedores signifique algo.

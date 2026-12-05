@@ -9,12 +9,30 @@
 // La llave vive SOLO aquí, en el servidor. Nunca viaja al APK.
 
 import { setTimeout as sleep } from "node:timers/promises";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// Carga el .env sin dependencias. Node 22 trae loadEnvFile.
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
+const ENV = join(RAIZ, ".env");
+if (existsSync(ENV) && typeof process.loadEnvFile === "function") {
+  try {
+    process.loadEnvFile(ENV);
+  } catch (err) {
+    console.error(`[env] no se pudo leer ${ENV}: ${err.message}`);
+  }
+}
 
 const PRO = "https://pro-api.coingecko.com/api/v3";
-const GT = "https://api.geckoterminal.com/api/v2";
+// La API pública de GeckoTerminal sirve los MISMOS endpoints onchain con la
+// misma forma de respuesta. Se usa solo como respaldo para desarrollar sin
+// llave: el producto que se entrega va contra la API de CoinGecko.
+const GT_PUBLICA = "https://api.geckoterminal.com/api/v2";
 
 const KEY = process.env.COINGECKO_API_KEY || "";
 export const hasKey = KEY.length > 0;
+export const fuenteDatos = hasKey ? "coingecko" : "geckoterminal_publica";
 
 const cache = new Map();
 
@@ -77,13 +95,22 @@ const pro = (path, opts) =>
     headers: { "x-cg-pro-api-key": KEY },
   });
 
-const gt = (path, opts) => request(GT + path, opts);
+/**
+ * Un endpoint onchain. Con llave va a la API de CoinGecko, que es la que el
+ * producto usa de verdad; sin llave cae al espejo público de GeckoTerminal,
+ * que responde lo mismo, para poder desarrollar.
+ * Las rutas de CoinGecko son las de GeckoTerminal con el prefijo /onchain.
+ */
+const onchain = (path, opts) =>
+  hasKey
+    ? pro("/onchain" + path, opts)
+    : request(GT_PUBLICA + path, opts);
 
 // ---------- sin llave ----------
 
 /** Los pools de un token, el más líquido primero. */
 export async function tokenPools(network, tokenAddress) {
-  const json = await gt(
+  const json = await onchain(
     `/networks/${network}/tokens/${tokenAddress}/pools?page=1`,
     { ttl: 60, label: "tokenPools" },
   );
@@ -92,7 +119,7 @@ export async function tokenPools(network, tokenAddress) {
 
 /** Un pool por dirección. */
 export async function pool(network, poolAddress) {
-  const json = await gt(`/networks/${network}/pools/${poolAddress}`, {
+  const json = await onchain(`/networks/${network}/pools/${poolAddress}`, {
     ttl: 30,
     label: "pool",
   });
@@ -107,7 +134,7 @@ export async function poolsMulti(network, poolAddresses) {
   const resultado = [];
   for (let i = 0; i < poolAddresses.length; i += 30) {
     const lote = poolAddresses.slice(i, i + 30);
-    const json = await gt(`/networks/${network}/pools/multi/${lote.join(",")}`, {
+    const json = await onchain(`/networks/${network}/pools/multi/${lote.join(",")}`, {
       ttl: 30,
       label: "poolsMulti",
     });
@@ -118,11 +145,23 @@ export async function poolsMulti(network, poolAddresses) {
 
 /** Los pools más grandes de una red. Sirve de conjunto semilla. */
 export async function topPools(network, page = 1) {
-  const json = await gt(`/networks/${network}/pools?page=${page}`, {
+  const json = await onchain(`/networks/${network}/pools?page=${page}`, {
     ttl: 120,
     label: "topPools",
   });
   return (json.data ?? []).map(normalizePool);
+}
+
+/** Los DEX de una red, con su id exacto. */
+export async function dexes(network) {
+  const json = await onchain(`/networks/${network}/dexes?page=1`, {
+    ttl: 86400,
+    label: "dexes",
+  });
+  return (json.data ?? []).map((d) => ({
+    id: String(d.id).replace(`${network}_`, ""),
+    name: d.attributes?.name ?? null,
+  }));
 }
 
 function normalizePool(raw) {
@@ -152,23 +191,42 @@ function normalizePool(raw) {
  * OJO: solo Solana, y solo PumpSwap y Meteora DAMM v2. Cualquier otro DEX
  * devuelve 400. La historia arranca en mayo de 2026.
  */
-export async function liquidityEvents(network, poolAddress, { kind, perPage = 50 } = {}) {
+export async function liquidityEvents(
+  network,
+  poolAddress,
+  { kind, perPage = 50, desde = null, paginasMaximas = 6 } = {},
+) {
   if (!hasKey) return { unavailable: "sin_llave", events: [] };
-  const params = new URLSearchParams({ per_page: String(perPage) });
-  if (kind) params.set("kind", kind);
+  const corte = desde ? new Date(desde).getTime() : null;
+  const events = [];
+  let cursor = null;
+  let completo = true;
   try {
-    const json = await pro(
-      `/onchain/networks/${network}/pools/${poolAddress}/liquidity_events?${params}`,
-      { ttl: 60, label: "liquidityEvents" },
-    );
-    const events = (json.data ?? []).map((e) => ({
-      kind: e.attributes.kind,
-      at: e.attributes.block_timestamp,
-      usd: num(e.attributes.volume_in_usd),
-      txHash: e.attributes.tx_hash,
-      from: e.attributes.tx_from_address,
-    }));
-    return { events };
+    // Pagina con cursor hasta pasar el corte de tiempo. Sin esto, en un pool
+    // movido las 50 primeras filas son de los últimos minutos y el conteo de
+    // 24 h queda corto.
+    for (let pagina = 0; pagina < paginasMaximas; pagina++) {
+      const params = new URLSearchParams({ per_page: String(perPage) });
+      if (kind) params.set("kind", kind);
+      if (cursor) params.set("cursor", cursor);
+      const json = await pro(
+        `/onchain/networks/${network}/pools/${poolAddress}/liquidity_events?${params}`,
+        { ttl: 60, label: "liquidityEvents" },
+      );
+      const lote = (json.data ?? []).map((e) => ({
+        kind: e.attributes.kind,
+        at: e.attributes.block_timestamp,
+        usd: num(e.attributes.volume_in_usd),
+        txHash: e.attributes.tx_hash,
+        from: e.attributes.tx_from_address,
+      }));
+      events.push(...lote);
+      cursor = json.meta?.next_cursor ?? null;
+      if (!cursor) break;
+      if (corte && lote.length && new Date(lote[lote.length - 1].at).getTime() < corte) break;
+      if (pagina === paginasMaximas - 1) completo = false;
+    }
+    return { events, completo };
   } catch (err) {
     // El DEX no está cubierto: eso es un hecho sobre el pool, no una falla nuestra.
     if (err.status === 400) return { unavailable: "dex_no_cubierto", events: [] };

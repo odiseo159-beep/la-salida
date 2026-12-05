@@ -64,7 +64,17 @@ export async function construirSemilla({ paginas = 3, cuantos = 24 } = {}) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const pools = await construirSemilla();
-  console.log(`semilla: ${pools.length} pools`);
-  for (const p of pools) console.log(` ${String(p.dex).padEnd(22)} ${p.name}`);
+  const forzar = process.argv.includes("--forzar");
+  const actual = await leerSemilla();
+  if (actual.length && !forzar) {
+    // Rehacer la semilla cambia los pools y deja huérfanas las fotos que el
+    // poller ya tomó. Un juez que corra esto sin querer perdería la historia.
+    console.log(`Ya hay una semilla de ${actual.length} pools en data/semilla.json.`);
+    console.log("No la toco. Si de verdad quieres rehacerla: node src/semilla.js --forzar");
+    console.log("Ojo: al rehacerla, las fotos ya tomadas quedan huérfanas.");
+  } else {
+    const pools = await construirSemilla();
+    console.log(`semilla: ${pools.length} pools`);
+    for (const p of pools) console.log(` ${String(p.dex).padEnd(22)} ${p.name}`);
+  }
 }

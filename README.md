@@ -69,13 +69,18 @@ Cero dependencias. Solo hace falta **Node 22 o mayor**; no hay `npm install`.
 ```bash
 cd proxy
 cp .env.example .env     # opcional: pega tu llave Analyst en COINGECKO_API_KEY
-node src/semilla.js      # arma el conjunto semilla de pools
 node src/server.js       # http://localhost:8787
 ```
 
-**Funciona sin llave.** La reserva del pool, la presión de venta, la edad y el apagón
-salen de la API pública de GeckoTerminal. Lo que falta sin llave son los eventos de
-liquidez y la concentración, y `GET /health` lo dice en `sinLlaveFalta`.
+El conjunto semilla de pools viene en el repo (`proxy/data/semilla.json`), así que no
+hace falta armarlo. `node src/semilla.js` no lo sobreescribe: rehacerlo cambiaría los
+pools y dejaría huérfanas las fotos ya tomadas.
+
+**Con llave** todas las lecturas van contra `pro-api.coingecko.com/api/v3/onchain/...`.
+**Sin llave** el proxy cae al espejo público de GeckoTerminal, que sirve los mismos
+endpoints con la misma forma de respuesta, para poder desarrollar; en ese modo no hay
+eventos de liquidez ni concentración. `GET /health` dice en qué modo está, en
+`llaveAnalyst` y `sinLlaveFalta`.
 
 Rutas:
 
@@ -122,8 +127,8 @@ export JAVA_HOME="/ruta/al/jdk21"      # el JBR de Android Studio sirve
 
 La firma de release busca un keystore, en este orden: la variable de entorno
 `LA_SALIDA_KEYSTORE_PROPERTIES`, o un `keystore.properties` en la raíz. Si no hay
-ninguno, firma con la llave de debug, **así que un clon limpio igual produce un APK
-instalable**. El keystore nunca está en el repo.
+ninguno, firma con la llave de debug, para que un clon limpio igual produzca un APK
+instalable. El keystore nunca está en el repo.
 
 ---
 
