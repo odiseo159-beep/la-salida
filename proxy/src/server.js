@@ -11,8 +11,40 @@ import { createServer } from "node:http";
 import * as cg from "./cg.js";
 import { lecturaDeSalida, UMBRALES } from "./exit.js";
 import { leerSemilla } from "./semilla.js";
+import { arrancarPoller } from "./poller.js";
 
 const PORT = Number(process.env.PORT || 8787);
+// Railway inyecta PORT y espera que se escuche en todas las interfaces.
+const HOST = process.env.HOST || "0.0.0.0";
+
+// Límite por IP. Este proxy queda público y es el que tiene la llave: sin un
+// freno, cualquiera que encuentre la URL puede quemar la cuota del plan.
+const LIMITE_POR_MINUTO = Number(process.env.LIMITE_POR_MINUTO || 60);
+const golpes = new Map();
+
+function dentroDelLimite(ip) {
+  const ahora = Date.now();
+  const ventana = Math.floor(ahora / 60_000);
+  const actual = golpes.get(ip);
+  if (!actual || actual.ventana !== ventana) {
+    golpes.set(ip, { ventana, cuenta: 1 });
+    // Limpieza barata: el mapa no debe crecer para siempre.
+    if (golpes.size > 5_000) {
+      for (const [k, v] of golpes) if (v.ventana !== ventana) golpes.delete(k);
+    }
+    return true;
+  }
+  actual.cuenta++;
+  return actual.cuenta <= LIMITE_POR_MINUTO;
+}
+
+function ipDe(req) {
+  const reenviada = req.headers["x-forwarded-for"];
+  if (typeof reenviada === "string" && reenviada.length) {
+    return reenviada.split(",")[0].trim();
+  }
+  return req.socket.remoteAddress ?? "desconocida";
+}
 const REDES = new Set(["solana"]);
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,64}$/;
 
@@ -49,6 +81,7 @@ const rutas = {
     json(res, 200, {
       ok: true,
       llaveAnalyst: cg.hasKey,
+      fuenteDatos: cg.fuenteDatos,
       // Sin llave la app sigue funcionando: la presión de venta, la reserva y la
       // edad del pool salen de la API pública. Lo que falta son los eventos de
       // liquidez y la concentración.
@@ -111,6 +144,13 @@ const rutas = {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
   const clave = `${req.method} ${url.pathname}`;
+
+  // /health queda fuera del límite: es el chequeo de salud del hosting.
+  if (url.pathname !== "/health" && !dentroDelLimite(ipDe(req))) {
+    return json(res, 429, {
+      error: `Demasiadas peticiones. El límite es ${LIMITE_POR_MINUTO} por minuto.`,
+    });
+  }
   const handler = rutas[clave];
   if (!handler) {
     return json(res, 404, {
@@ -128,7 +168,10 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
-  console.log(`La Salida proxy escuchando en http://localhost:${PORT}`);
+server.listen(PORT, HOST, () => {
+  console.log(`La Salida proxy escuchando en ${HOST}:${PORT}`);
+  console.log(`fuente de datos: ${cg.fuenteDatos}`);
   console.log(`llave Analyst: ${cg.hasKey ? "sí" : "no (modo datos públicos)"}`);
+  // El poller vive en este mismo proceso. Ver poller.js para el por qué.
+  arrancarPoller();
 });

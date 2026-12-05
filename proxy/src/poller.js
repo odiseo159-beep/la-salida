@@ -107,6 +107,36 @@ function numero(v) {
   return Number.isFinite(n) ? n : null;
 }
 
+/**
+ * Arranca el poller cada N minutos dentro del mismo proceso del servidor.
+ *
+ * Por qué en el proceso y no como tarea aparte: el valor de las fotos está en
+ * que no se interrumpan, y un proceso que ya está despierto sirviendo la API es
+ * lo más simple que no se olvida de correr. Con POLLER_MINUTOS en 0, apagado.
+ */
+export function arrancarPoller() {
+  const minutos = Number(process.env.POLLER_MINUTOS || 0);
+  if (!Number.isFinite(minutos) || minutos <= 0) {
+    console.log("[poller] apagado (POLLER_MINUTOS no está puesto)");
+    return null;
+  }
+  const correr = async () => {
+    try {
+      const r = await tomarFotos();
+      console.log(`[poller] ${r.escritas} fotos, ${r.fallidas} fallidas`);
+    } catch (err) {
+      // Que falle una ronda no debe tumbar el servidor.
+      console.error(`[poller] falló esta ronda: ${err.message}`);
+    }
+  };
+  correr();
+  const temporizador = setInterval(correr, minutos * 60_000);
+  // Sin unref, el temporizador impediría que el proceso termine solo.
+  temporizador.unref?.();
+  console.log(`[poller] cada ${minutos} min`);
+  return temporizador;
+}
+
 if (process.argv[1]?.endsWith("poller.js")) {
   const r = await tomarFotos();
   console.log(`fotos: ${r.escritas} escritas, ${r.fallidas} fallidas → ${r.archivo}`);

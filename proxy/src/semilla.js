@@ -3,18 +3,45 @@
 // para que la lista no cambie bajo los pies entre una corrida y la siguiente.
 
 import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as cg from "./cg.js";
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
-export const RUTA_DATOS = join(AQUI, "..", "data");
+
+// Dónde viven las fotos y la semilla.
+//
+// En Railway el disco del contenedor se borra en cada redespliegue, y las fotos
+// del poller solo sirven si se acumulan. Así que la ruta se configura y en
+// producción apunta a un volumen montado (DATOS_DIR=/data).
+export const RUTA_DATOS = process.env.DATOS_DIR
+  ? resolve(process.env.DATOS_DIR)
+  : join(AQUI, "..", "data");
+
 const ARCHIVO = join(RUTA_DATOS, "semilla.json");
+
+// La semilla viaja en el repo. Si la ruta de datos es un volumen vacío, se
+// copia desde el repo en el primer arranque: sin ella el poller no tiene qué
+// fotografiar, y rearmarla en producción daría pools distintos a los del repo.
+const SEMILLA_DEL_REPO = join(AQUI, "..", "data", "semilla.json");
 
 export async function leerSemilla() {
   try {
     return JSON.parse(await readFile(ARCHIVO, "utf8"));
   } catch {
+    // No está en la ruta de datos. Si viene en el repo, se siembra el volumen
+    // con ella en vez de devolver vacío.
+    if (ARCHIVO !== SEMILLA_DEL_REPO) {
+      try {
+        const delRepo = JSON.parse(await readFile(SEMILLA_DEL_REPO, "utf8"));
+        await mkdir(RUTA_DATOS, { recursive: true });
+        await writeFile(ARCHIVO, JSON.stringify(delRepo, null, 2), "utf8");
+        console.log(`[semilla] copiada del repo a ${ARCHIVO}: ${delRepo.length} pools`);
+        return delRepo;
+      } catch {
+        return [];
+      }
+    }
     return [];
   }
 }

@@ -113,6 +113,38 @@ node src/poller.js
 Trae todos los pools en **una sola llamada** (`/pools/multi/`), porque la API pública
 corta con 429 a la décima llamada seguida.
 
+En producción el poller **vive dentro del proceso del servidor**: se enciende con
+`POLLER_MINUTOS`. El valor de las fotos está en que no se interrumpan, y un proceso que
+ya está despierto sirviendo la API es lo más simple que no se olvida de correr.
+
+#### Desplegarlo en Railway
+
+```bash
+cd proxy
+railway init          # o conecta el repo desde el panel
+railway up
+```
+
+Variables a poner en el servicio:
+
+| Variable | Valor | Para qué |
+|---|---|---|
+| `COINGECKO_API_KEY` | tu llave Analyst | sin ella no hay eventos de liquidez ni concentración |
+| `DATOS_DIR` | `/data` | la ruta del volumen (ver abajo) |
+| `POLLER_MINUTOS` | `30` | cada cuánto toma fotos; `0` lo apaga |
+| `LIMITE_POR_MINUTO` | `60` | por defecto; es el freno por IP |
+
+**Hace falta un volumen montado en `/data`.** El disco del contenedor se borra en cada
+redespliegue, y las fotos solo sirven si se acumulan: sin volumen, cada despliegue
+arranca la historia de cero. Si el volumen está vacío, el servidor copia la semilla del
+repo al arrancar, así que los pools siguen siendo los mismos del repo y no unos nuevos.
+
+`railway.json` ya trae el comando de arranque y el chequeo de salud en `/health`.
+
+El proxy queda público, así que tiene un **límite de 60 peticiones por minuto por IP**
+—es el que carga la llave— y `/health` queda fuera de ese límite para que el chequeo del
+hosting no se bloquee.
+
 ### 3. La prueba del contrato entre el proxy y la app
 
 El proxy manda `id`, `nivel`, `valor` y `datos` —los números crudos—; la frase la arma
