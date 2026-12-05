@@ -310,9 +310,15 @@ Seeker Connect, con Mobile Wallet Adapter debajo.
 
 ```bash
 export JAVA_HOME="/ruta/al/jdk21"      # el JBR de Android Studio sirve
+export ANDROID_HOME="/ruta/al/Android/Sdk"
 ./gradlew assembleRelease
-# app/build/outputs/apk/release/app-release.apk  — 1,5 MB
+# app/build/outputs/apk/release/app-release.apk  — 1,5 MB firmado, 1,4 MB con la de debug
 ```
+
+`ANDROID_HOME` hace falta porque `local.properties` es de cada máquina y no va al repo:
+abrir el proyecto en Android Studio lo escribe solo, compilar desde la consola no.
+Comprobado desde un clon limpio de este repo: el proxy arranca sin `npm install` y el APK
+sale firmado con la llave de debug.
 
 La firma de release busca un keystore, en este orden: la variable de entorno
 `LA_SALIDA_KEYSTORE_PROPERTIES`, o un `keystore.properties` en la raíz. Si no hay

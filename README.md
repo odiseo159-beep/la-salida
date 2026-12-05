@@ -30,8 +30,15 @@ curl "http://localhost:8787/v1/lista?network=solana&fuente=trending&size=2000"
 
 # 3. the APK
 export JAVA_HOME="/path/to/jdk21"       # Android Studio's JBR works
+export ANDROID_HOME="/path/to/Android/Sdk"
 ./gradlew assembleRelease               # app/build/outputs/apk/release/app-release.apk
 ```
+
+`ANDROID_HOME` is needed because `local.properties` is machine-specific and not in the
+repo — opening the project in Android Studio writes it for you, building from a terminal
+does not. Verified from a clean clone of this repo: the proxy runs with no `npm install`,
+and the APK comes out at 1.4 MB signed with the Android debug key (see
+[release signing](#the-android-app) for why).
 
 Without a CoinGecko key the proxy falls back to GeckoTerminal's public API and everything
 still runs, minus two findings. `GET /health` tells you which mode you are in.
@@ -334,8 +341,9 @@ Seeker Connect, with Mobile Wallet Adapter underneath.
 
 ```bash
 export JAVA_HOME="/path/to/jdk21"      # Android Studio's JBR works
+export ANDROID_HOME="/path/to/Android/Sdk"
 ./gradlew assembleRelease
-# app/build/outputs/apk/release/app-release.apk  — 1.5 MB
+# app/build/outputs/apk/release/app-release.apk  — 1.5 MB signed, 1.4 MB with the debug key
 ```
 
 Release signing looks for a keystore, in this order: the `LA_SALIDA_KEYSTORE_PROPERTIES`
