@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Solo en debug. Sustituye al del sourceSet main, que prohíbe HTTP sin cifrar.
+
+  Por qué hace falta un archivo y no el atributo del manifiesto: cuando hay un
+  Network Security Config, su `cleartextTrafficPermitted` manda y
+  `android:usesCleartextTraffic` se ignora. Aquí había un manifiesto de debug
+  que ponía ese atributo en true, y no hacía absolutamente nada.
+
+  Para qué: un teléfono conectado por USB apunta a la IP del proxy en la red
+  local, que no es localhost ni 10.0.2.2.
+
+  Y la alternativa, que es mejor y no necesita nada de esto:
+      adb reverse tcp:8787 tcp:8787
+      ./gradlew assembleRelease -PlaSalidaProxyUrl=http://localhost:8787
+  Con eso el APK de RELEASE llega al proxy local, porque localhost ya está
+  permitido en el archivo de main. Es la única forma de probar en el teléfono
+  el APK que de verdad se entrega, con R8 y con la firma de release.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

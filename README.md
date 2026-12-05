@@ -1,159 +1,219 @@
 # La Salida
 
-Una app Android para Seeker que responde una sola pregunta sobre un token de Solana:
-**¿puedo salir, y qué me cuesta salir?**
+An Android app for Seeker that answers one question about a Solana token:
+**can I get out, and what does leaving cost me?**
 
-No es un rastreador de precios. El precio que ves en una pantalla supone que hay alguien
-del otro lado dispuesto a comprarte. Cuando la liquidez se va, ese precio es ficción.
-La Salida mide lo otro: si la puerta sigue abierta.
+It is not a price tracker. The price on your screen assumes somebody on the other side is
+willing to buy from you. When liquidity leaves, that price is fiction. La Salida measures
+the other thing: whether the door is still open.
 
-> Construida para el track **Seeker Mobile Apps** del hackathon
-> [Long Tail](https://superteam.fun/earn/hackathon/long-tail) (Coingecko API × Solana × Superteam),
-> del 1 al 15 de diciembre de 2026.
-> Datos de mercado por **[Coingecko API](https://www.coingecko.com/en/api)**.
+> Built for the **Seeker Mobile Apps** track of the
+> [Long Tail](https://superteam.fun/earn/hackathon/long-tail) hackathon
+> (CoinGecko API × Solana × Superteam), 1–15 December 2026.
+>
+> **Powered by CoinGecko API** — <https://www.coingecko.com/en/api/>
+
+*Este README también existe [en español](LEEME.md). The English one is the one to run from.*
 
 ---
 
-## Qué mide, y de dónde sale cada número
+## The 60-second version
 
-No hay un puntaje de 0 a 100. Un puntaje inventado esconde de dónde viene el número.
-Lo que hay son hallazgos con nombre: cada uno trae su valor, el umbral con el que se
-comparó y el endpoint del que salió. Los umbrales están en
-[`proxy/src/exit.js`](proxy/src/exit.js) y se devuelven en `GET /health`, para que no haya
-que adivinarlos.
+```bash
+# 1. the proxy (Node 22+, zero dependencies, no npm install)
+cd proxy && node src/server.js          # http://localhost:8787
 
-| Hallazgo | Qué pregunta responde | Dato |
+# 2. does it work?
+curl "http://localhost:8787/v1/lista?network=solana&fuente=trending&size=2000"
+
+# 3. the APK
+export JAVA_HOME="/path/to/jdk21"       # Android Studio's JBR works
+./gradlew assembleRelease               # app/build/outputs/apk/release/app-release.apk
+```
+
+Without a CoinGecko key the proxy falls back to GeckoTerminal's public API and everything
+still runs, minus two findings. `GET /health` tells you which mode you are in.
+
+---
+
+## What it measures, and where every number comes from
+
+**There is no 0–100 score.** A made-up score hides where the number came from. What there
+is instead are named findings: each one carries its value, the threshold it was compared
+against, and the exact endpoint and field it came from. The thresholds live in
+[`proxy/src/exit.js`](proxy/src/exit.js) and are returned by `GET /health`, so you never
+have to guess them.
+
+| Finding | The question it answers | Data |
 |---|---|---|
-| `salida_vs_pool` | ¿Cuánto del pool entero es tu salida? | `reserve_in_usd` del pool |
-| `se_apago` | ¿El pool murió después del pump? | operaciones de 6 h contra el ritmo de 24 h |
-| `presion_de_venta` | ¿Los que se mueven están vendiendo, y eso cambió hace poco? | compradores y vendedores **únicos** por ventana |
-| `liquidez_retirada` | ¿Alguien retiró liquidez, cuánto y quién? | `liquidity_events` del pool |
-| `mismo_que_puso_retiro` | ¿La billetera que puso la liquidez la sacó? | `tx_from_address` de los `add` contra los `remove` |
-| `concentracion` | ¿Cuánto tienen las 10 billeteras más grandes? | `top_holders` del token |
-| `edad_del_pool` | ¿Hay historia con la que comparar? | `pool_created_at` |
-| `pool_inactivo` | ¿Hay alguien del otro lado? | participantes únicos en 24 h |
+| `salida_vs_pool` | How much of the whole pool is your exit? | `reserve_in_usd` |
+| `se_apago` | Did the pool die after the pump? | 6 h trades against the 24 h pace |
+| `presion_de_venta` | Are the people moving selling, and did that change recently? | **unique** buyers and sellers per window |
+| `liquidez_retirada` | Did somebody pull liquidity, how much, and who? | `liquidity_events` |
+| `mismo_que_puso_retiro` | Did the wallet that added the liquidity take it out? | `tx_from_address` of `add` vs `remove` |
+| `concentracion` | How much do the 10 largest wallets hold? | `top_holders` |
+| `edad_del_pool` | Is there any history to compare against? | `pool_created_at` |
+| `pool_inactivo` | Is anybody on the other side? | unique traders in 24 h |
 
-### Lo que La Salida **no** hace
+Every finding ships its source **as structured data**, not prose:
 
-- **No cotiza tu swap.** `salida_vs_pool` dice qué porcentaje del pool es tu salida.
-  Sobre pools de producto constante añade una estimación de impacto, marcada como
-  estimación. En pools de liquidez concentrada (CLMM) no estima nada y lo dice: la
-  reserva total no describe la profundidad al precio de hoy. La cifra real sale de
-  cotizar el swap.
-- **No ve retiros de liquidez en todos los DEX.** Los eventos de liquidez de Coingecko
-  cubren, en Solana, **PumpSwap y Meteora DAMM v2**, con historia desde mayo de 2026.
-  En cualquier otro DEX la app dice que no puede verlo, en vez de callarse.
-- **No tiene historia de concentración.** `top_holders` devuelve solo el valor de hoy;
-  no existe endpoint con su historia. Por eso el poller la fotografía (ver abajo).
-  Hasta tener dos fotos no hay "salto de concentración" que mostrar.
-- **No predice.** Ninguno de estos hallazgos dice qué va a pasar. Dicen qué pasó y qué
-  tan grande es tu salida comparada con el pool.
-- **No cotiza en soles.** Coingecko no lista `PEN` entre sus monedas de cotización.
+```json
+{
+  "id": "se_apago",
+  "level": "alarma",
+  "datos": { "operaciones24": 12400, "operaciones6": 31, "esperadas6": 3100, "ritmo": 0.01 },
+  "fuente": {
+    "endpoint": "/networks/{network}/pools/multi/{addresses}",
+    "campos": ["transactions.h6.buys", "transactions.h6.sells",
+               "transactions.h24.buys", "transactions.h24.sells"]
+  }
+}
+```
+
+The app writes the sentence; the server sends ids and numbers. That is what lets the app
+speak Spanish or English without touching the server — needed when the product is for
+Latin America and the people judging it read English. It also means you can take that
+`fuente` string, go to the endpoint, and check the number yourself.
+
+### What La Salida does **not** do
+
+- **It does not quote your swap.** `salida_vs_pool` tells you what share of the pool your
+  exit is. On constant-product pools it adds an impact estimate, labelled as an estimate.
+  On concentrated-liquidity pools (CLMM) it estimates nothing and says so: total reserve
+  does not describe depth at today's price. The real figure comes from quoting the swap.
+- **It cannot see liquidity removals on every DEX.** CoinGecko's liquidity events cover,
+  on Solana, **PumpSwap and Meteora DAMM v2**, with history from May 2026. On any other
+  DEX the app says it cannot see it rather than going quiet. (As it happens, all 20 trending
+  Solana pools were on PumpSwap when this was written, on 5 December 2026.)
+- **There is no concentration history.** `top_holders` returns today's value only; no
+  endpoint serves its history. That is why the poller photographs it (below). Until there
+  are two photos there is no "concentration jumped" to show.
+- **It does not predict.** None of these findings say what will happen. They say what
+  happened, and how big your exit is next to the pool.
+- **It does not price in Peruvian soles.** CoinGecko does not list `PEN` among its quote
+  currencies.
 
 ---
 
-## Cómo correrlo
+## How to run it
 
-### 1. El proxy
+### 1. The proxy
 
-La llave de Coingecko vive **solo en el servidor**. Cualquier cosa empaquetada en un APK
-se puede extraer, y una llave filtrada deja el proyecto fuera del hackathon, así que la
-app nunca la ve.
+**The CoinGecko key lives on the server only.** Anything packaged into an APK can be
+extracted, and a leaked key takes the entry out of the running, so the app never sees it.
 
-Esto **no es un proxy genérico**: no reenvía rutas arbitrarias de Coingecko. Expone solo
-las lecturas que la app necesita, ya calculadas, para que la llave no quede al frente de
-una API abierta a quien encuentre la URL.
+This is **not a generic proxy**: it does not forward arbitrary CoinGecko routes. It
+exposes only the readings the app needs, already computed, so the key is not sitting
+behind an open API for whoever finds the URL.
 
-Cero dependencias. Solo hace falta **Node 22 o mayor**; no hay `npm install`.
+Zero dependencies. **Node 22 or newer**; there is no `npm install`.
 
 ```bash
 cd proxy
-cp .env.example .env     # opcional: pega tu llave Analyst en COINGECKO_API_KEY
+cp .env.example .env     # optional: paste your Analyst key into COINGECKO_API_KEY
 node src/server.js       # http://localhost:8787
 ```
 
-El conjunto semilla de pools viene en el repo (`proxy/data/semilla.json`), así que no
-hace falta armarlo. `node src/semilla.js` no lo sobreescribe: rehacerlo cambiaría los
-pools y dejaría huérfanas las fotos ya tomadas.
+**With a key** every read goes to `pro-api.coingecko.com/api/v3/onchain/...`.
+**Without a key** the proxy falls back to GeckoTerminal's public mirror, which serves the
+same endpoints with the same response shape, so you can develop; in that mode there are
+no liquidity events and no concentration. `GET /health` reports which mode it is in, in
+`llaveAnalyst` and `sinLlaveFalta`, and returns the attribution string the app displays.
 
-**Con llave** todas las lecturas van contra `pro-api.coingecko.com/api/v3/onchain/...`.
-**Sin llave** el proxy cae al espejo público de GeckoTerminal, que sirve los mismos
-endpoints con la misma forma de respuesta, para poder desarrollar; en ese modo no hay
-eventos de liquidez ni concentración. `GET /health` dice en qué modo está, en
-`llaveAnalyst` y `sinLlaveFalta`.
-
-Rutas:
+Routes:
 
 ```
 GET /health
+GET /v1/lista?network=solana&fuente=trending|nuevos&size=<usd>
+GET /v1/exit?network=solana&pool=<address>&size=<usd>
+GET /v1/exit/token?network=solana&token=<address>&size=<usd>
+GET /v1/vigilancia?network=solana&pools=<a,b,c>&size=<usd>
 GET /v1/semilla
-GET /v1/exit?network=solana&pool=<direccion>&size=<usd>
-GET /v1/exit/token?network=solana&token=<direccion>&size=<usd>
+GET  /v1/watchlist/mensaje?direccion=<base58>&pools=<a,b,c>
+POST /v1/watchlist              { direccion, pools, fecha, firma }
+GET  /v1/watchlist?direccion=<base58>
 ```
 
-Pruébalo:
+Try it:
 
 ```bash
-curl "http://localhost:8787/v1/semilla"
-curl "http://localhost:8787/v1/exit/token?network=solana&token=<direccion>&size=5000"
+curl "http://localhost:8787/v1/lista?network=solana&fuente=trending&size=2000"
+curl "http://localhost:8787/v1/exit/token?network=solana&token=<address>&size=5000"
 ```
 
-### 2. El poller
+`/v1/lista` is the app's entry screen: what is worth looking at today, **with each pool's
+level already computed**, out of a single API call. Trending pools come back carrying the
+same attributes as `/pools/multi` — reserve, transactions, creation date — so one request
+yields both the list and the reading for every row.
 
-Fotografía **solo lo que no tiene historia propia**: concentración y presión de venta.
-Lo que sí tiene historia (eventos de liquidez, número de holders) se lee cuando hace
-falta, no se guarda. Una línea JSON por pool y por corrida, en
-`proxy/data/fotos.jsonl`, en JSONL a propósito: se abre y se lee sin instalar nada.
+`/v1/vigilancia` reads up to 50 named pools in one call. That is what the background job
+uses. It deliberately does **not** fetch liquidity events or concentration, which are one
+call per pool each; it does not hide that either — every pool comes back with a
+`faltantes` entry whose reason is `no_en_lote`, and opening the pool does fetch them.
+
+### 2. The poller
+
+It photographs **only what has no history of its own**: concentration and sell pressure.
+Things that do have history (liquidity events, holder counts) are read on demand, not
+stored. One JSON line per pool per run, in `proxy/data/fotos.jsonl`, in JSONL on purpose:
+you can open it and read the raw data without installing anything.
 
 ```bash
 cd proxy
 node src/poller.js
 ```
 
-Trae todos los pools en **una sola llamada** (`/pools/multi/`), porque la API pública
-corta con 429 a la décima llamada seguida.
+It fetches every pool in **one call** (`/pools/multi/`), because the public API starts
+returning 429 around the tenth consecutive request. It photographs the seed set *and*
+every pool anybody has signed a watchlist for — without that, the pools that actually
+matter to somebody would have no history to compare against.
 
-En producción el poller **vive dentro del proceso del servidor**: se enciende con
-`POLLER_MINUTOS`. El valor de las fotos está en que no se interrumpan, y un proceso que
-ya está despierto sirviendo la API es lo más simple que no se olvida de correr.
+The seed set ships in the repo (`proxy/data/semilla.json`), so there is nothing to build.
+`node src/semilla.js` will not overwrite it: rebuilding it would change the pools and
+orphan the photos already taken. The seed is frozen for the poller's sake; the app's entry
+list is the live one, from `/v1/lista`.
 
-#### Desplegarlo en Railway
+In production the poller **runs inside the server process**, switched on with
+`POLLER_MINUTOS`. The value of the photos is in their not being interrupted, and a process
+that is already awake serving the API is the simplest thing that does not forget to run.
+
+#### Deploying to Railway
 
 ```bash
 cd proxy
-railway init          # o conecta el repo desde el panel
+railway init          # or connect the repo from the dashboard — root directory: proxy/
 railway up
 ```
 
-Variables a poner en el servicio:
+Variables to set on the service:
 
-| Variable | Valor | Para qué |
+| Variable | Value | What for |
 |---|---|---|
-| `COINGECKO_API_KEY` | tu llave Analyst | sin ella no hay eventos de liquidez ni concentración |
-| `DATOS_DIR` | `/data` | la ruta del volumen (ver abajo) |
-| `POLLER_MINUTOS` | `30` | cada cuánto toma fotos; `0` lo apaga |
-| `LIMITE_POR_MINUTO` | `60` | por defecto; es el freno por IP |
+| `COINGECKO_API_KEY` | your Analyst key | without it there are no liquidity events and no concentration |
+| `DATOS_DIR` | `/data` | the volume path (see below) |
+| `POLLER_MINUTOS` | `30` | how often to photograph; `0` turns it off |
+| `LIMITE_POR_MINUTO` | `60` | the default; the per-IP brake |
 
-**Hace falta un volumen montado en `/data`.** El disco del contenedor se borra en cada
-redespliegue, y las fotos solo sirven si se acumulan: sin volumen, cada despliegue
-arranca la historia de cero. Si el volumen está vacío, el servidor copia la semilla del
-repo al arrancar, así que los pools siguen siendo los mismos del repo y no unos nuevos.
+**A volume mounted at `/data` is required.** The container disk is wiped on every
+redeploy, and the photos are only useful if they accumulate: with no volume, each deploy
+restarts history from zero. If the volume is empty the server copies the seed from the
+repo on boot, so the pools stay the same ones as in the repo rather than a fresh set.
 
-`railway.json` ya trae el comando de arranque y el chequeo de salud en `/health`.
+`railway.json` already carries the start command and the health check on `/health`.
 
-El proxy queda público, así que tiene un **límite de 60 peticiones por minuto por IP**
-—es el que carga la llave— y `/health` queda fuera de ese límite para que el chequeo del
-hosting no se bloquee.
+The proxy is public, so it has a **60 requests per minute per IP limit** — it is the thing
+holding the key — and `/health` is exempt so the host's health check never gets throttled.
 
-### 3. La watchlist firmada
+### 3. The signed watchlist
 
-Marcar un pool para vigilarlo se registra en el proxy **solo si viene firmado por la
-billetera que dice ser**. Eso es lo que hace que el registro valga algo: nadie puede
-meter pools en la lista de otro, y cada línea del archivo carga la firma que la autoriza.
+Marking a pool to watch is recorded on the proxy **only if it arrives signed by the wallet
+it claims to be from**. That is what makes the record worth anything: nobody can put pools
+on somebody else's list, and every line of the file carries the signature authorising it.
 
-El mensaje lo arma el servidor y la app lo pide, en vez de escribirlo cada uno por su
-lado: si difirieran en una coma, ninguna firma validaría y el error sería invisible. Va
-en texto legible porque la billetera se lo muestra a la persona antes de firmar:
+The server composes the message and the app fetches it, rather than each writing its own:
+if they differed by one comma, no signature would ever validate and the failure would be
+invisible. It is human-readable text because the wallet shows it to the person before they
+sign — whoever signs has to be able to read what they are agreeing to:
 
 ```
 La Salida
@@ -164,91 +224,153 @@ Billetera: B9DQwxk7W5aYWxJf3QLrGr3JePFJx5LcowRYE9vBxsuk
 Fecha: 2026-12-05T01:15:06.919Z
 ```
 
-**Es a propósito el paso de firma que no mueve fondos.** Funciona con la billetera vacía,
-que es el caso de cualquiera que pruebe la app por primera vez, un juez incluido.
+**It is deliberately the signing step that moves no funds.** It works with an empty
+wallet, which is the case for anyone trying the app for the first time, a judge included.
 
-```
-GET  /v1/watchlist/mensaje?direccion=<base58>&pools=<a,b,c>
-POST /v1/watchlist           { direccion, pools, fecha, firma }
-GET  /v1/watchlist?direccion=<base58>
-```
+Verification is ed25519 against the Solana public key, with no dependencies: Node ships
+ed25519 but wants the key in SPKI/DER, and Solana gives it as 32 raw bytes in base58, so
+the bridge is the 12 DER header bytes from RFC 8410.
 
-La verificación es ed25519 contra la llave pública de Solana, sin dependencias: Node trae
-ed25519 pero espera la llave en formato SPKI/DER, y Solana la da como 32 bytes crudos en
-base58, así que el puente son los 12 bytes de cabecera DER de RFC 8410.
+One subtlety worth knowing if you build on MWA: **`signMessages` does not return the
+signature.** It returns the signed payload, which is the message with the signatures
+appended — `message || sig1 || sig2 …`, 64 bytes each. You can read it in
+`mobile-wallet-adapter-clientlib` 2.1.1: the `signMessagesDetached` path reconstructs the
+parts by subtracting `64 × nAddresses` from the payload length. The app slices the last 64
+bytes; the server also accepts the whole payload, but only if its prefix is exactly the
+message it expected.
 
-Cambiar los pools después de firmar da 400. La fecha vieja también, con un error distinto,
-para que la app sepa que lo que toca es volver a firmar y no reintentar igual.
+Changing the pools after signing returns 400. A stale timestamp does too, with a
+*different* error, so the app knows the move is to sign again rather than retry as-is.
 
-### 4. Las pruebas: el contrato de claves y la verificación de firmas
+### 4. The alert
 
-El proxy manda `id`, `nivel`, `valor` y `datos` —los números crudos—; la frase la arma
-la app, en español o en inglés. Eso deja una grieta: si el proxy manda `netoUsd` y la app
-lee `neto`, nada falla, solo sale un guion en la pantalla. Es la clase de error que llega
-hasta el juez.
+This is the product. An app that tells you a pool's state when you open it helps if you
+already suspected something; the one that tells you without being opened helps when you
+suspected nothing, which is when the money goes.
 
-Así que se verifica, sin red y sin llave, con pools sintéticos armados para disparar
-**todos** los hallazgos, incluidos los que dependen del plan Analyst:
+Signing the watchlist is what switches it on. From then on a `CoroutineWorker` asks
+`/v1/vigilancia` every 30 minutes and raises a **local notification** — no Firebase, no
+push server, so nobody has to register your phone anywhere. The floor Android imposes on
+periodic work is 15 minutes; 30 is asked for because at 15 the system batches the wakeups
+anyway, so asking for the minimum only spends battery without buying punctuality.
+
+**What decides whether it notifies lives on the phone, not on the server.** The server
+does not need to know which pools you watch for the alert to work, and storing it would
+mean storing a record of who watches what. Three cases notify, and only three: the first
+check if there is already something, the level going up, and a finding appearing that was
+not there before. A pool that **improves** does not notify, and neither does the same
+thing twice — a notification that arrives every half hour saying the same thing stops
+being read by the third time.
+
+The notification says *what* happened ("liquidity was pulled"), not that something
+happened: one that says "check your pools" forces you to open the app to find out whether
+it was worth it. Tapping it opens that pool.
+
+There is a **"Check now"** button that goes through the same WorkManager path, on purpose:
+if it took a different route it could work in the demo while the real alert did not.
+
+### 5. The tests
 
 ```bash
 cd proxy
-npm run verificar
+npm run verificar               # key contract + signature verification (offline, no key)
+npm run verificar-contrato      # the proxy against what the app reads (needs the server up)
+cd .. && ./gradlew :app:testDebugUnitTest   # when the alert fires, and when it stays quiet
 ```
 
-**El contrato de claves** compara las que emite cada hallazgo contra las que
-[`Textos.kt`](app/src/main/java/com/la_salida/ui/Textos.kt) lee, en los dos sentidos, con
-pools sintéticos que disparan los nueve hallazgos.
+**The key contract.** The proxy sends `id`, `level`, `valor` and `datos` — raw numbers —
+and the app writes the sentence. That leaves a crack: if the proxy sends `netoUsd` and the
+app reads `neto`, nothing fails, a dash just shows up on screen. So the keys each finding
+emits are compared against the ones
+[`Textos.kt`](app/src/main/java/com/la_salida/ui/Textos.kt) reads, both directions, using
+synthetic pools that fire all nine findings including the Analyst-only ones.
 
-**La verificación de firmas** genera un par ed25519 de verdad, firma, y comprueba que el
-servidor acepta lo bueno **y rechaza lo malo**: mensaje alterado, otra billetera, firma de
-otra llave, basura, dirección que no mide 32 bytes, y fechas vieja y del futuro. Una
-verificación que solo se ha visto decir "sí" no sirve de nada.
+**Signature verification.** Generates a real ed25519 keypair, signs, and checks that the
+server accepts the good **and rejects the bad**: altered message, another wallet, another
+key's signature, garbage, an address that is not 32 bytes, stale and future timestamps,
+and an MWA payload glued to a different text. 17 checks, 9 of them rejections. A verifier
+that has only ever been seen saying "yes" is worth nothing.
 
-Las dos corren sin red y sin llave, y devuelven código 1 si algo falla.
+**The contract test** (37 checks) talks to the running server and the real API, and
+asserts that every field the app parses is actually there. It exists because the app
+parses JSON by hand with `org.json`, where a renamed field does not break the build — it
+returns null and the screen goes blank, with the phone in your hand. Two of its checks are
+the kind that do not write themselves: that the list does not come back all at one level,
+and that no `fuente` string carries Spanish prose.
 
-### 5. La app Android
+**The alert tests** (11 JVM tests) cover the decision to notify. Five of them check that it
+**does not** notify. One checks that the English text carries no Spanish. It is the only
+part of the alert that can be verified without a phone in hand, so it is verified.
 
-Proyecto nativo de Android, hecho desde el template oficial
-`npx solana-mobile@latest create` (`kotlin-compose-minimal`): Kotlin, Jetpack Compose y
-Seeker Connect, con Mobile Wallet Adapter debajo.
+All of them exit 1 on failure.
+
+### 6. The Android app
+
+A native Android project, from the official template
+`npx solana-mobile@latest create` (`kotlin-compose-minimal`): Kotlin, Jetpack Compose and
+Seeker Connect, with Mobile Wallet Adapter underneath.
 
 ```bash
-export JAVA_HOME="/ruta/al/jdk21"      # el JBR de Android Studio sirve
+export JAVA_HOME="/path/to/jdk21"      # Android Studio's JBR works
 ./gradlew assembleRelease
-# app/build/outputs/apk/release/app-release.apk
+# app/build/outputs/apk/release/app-release.apk  — 1.5 MB
 ```
 
-La firma de release busca un keystore, en este orden: la variable de entorno
-`LA_SALIDA_KEYSTORE_PROPERTIES`, o un `keystore.properties` en la raíz. Si no hay
-ninguno, firma con la llave de debug, para que un clon limpio igual produzca un APK
-instalable. El keystore nunca está en el repo.
+Release signing looks for a keystore, in this order: the `LA_SALIDA_KEYSTORE_PROPERTIES`
+environment variable, then a `keystore.properties` at the project root. If there is
+neither it signs with the debug key, so a clean clone still produces an installable APK.
+The keystore is never in the repo.
+
+#### Where the app points
+
+`http://10.0.2.2:8787` by default, which is the host as seen from the emulator. For
+anywhere else:
+
+```bash
+./gradlew assembleRelease -PlaSalidaProxyUrl=https://my-proxy.example
+```
+
+**To test the release APK against a local proxy over USB** — which is the only way to
+exercise R8 and the real signature on a real phone:
+
+```bash
+adb reverse tcp:8787 tcp:8787
+./gradlew assembleRelease -PlaSalidaProxyUrl=http://localhost:8787
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+Release builds permit cleartext HTTP only to `10.0.2.2`, `localhost` and `127.0.0.1`, and
+require HTTPS for any other host — `adb reverse` is what makes `localhost` the right
+answer. Debug builds permit cleartext anywhere, via a debug-only
+`res/xml/network_security_config.xml`. (Note for anyone copying this: once a network
+security config is present, its `cleartextTrafficPermitted` wins and
+`android:usesCleartextTraffic` in the manifest is ignored entirely.)
+
+WorkManager contributes `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED` and
+`FOREGROUND_SERVICE` to the merged manifest; the app's own declared permissions are
+`INTERNET` and `POST_NOTIFICATIONS`.
 
 ---
 
-## Lo construido para este hackathon
+## What was built for this hackathon
 
-Repo nuevo, creado el 4 de diciembre de 2026. El primer commit es el template oficial sin
-tocar, para que se vea exactamente qué es del template y qué es de diciembre:
+New repo, created 4 December 2026. The first commit is the official template untouched, so
+you can see exactly what is template and what is December:
 
-- `proxy/` completo: cliente de datos, reglas de salida, servidor, poller y la prueba del
-  contrato de claves.
-- En la app: la capa de red contra el proxy, los modelos, el armado bilingüe de los
-  textos, la pantalla de la lectura de salida, la firma de release, el permiso de red y
-  el manejo del keystore.
+- All of `proxy/`: data client, exit rules, server, poller, the batch watch and live list,
+  the signed watchlist, and the three test tools.
+- In the app: the network layer, the models, the bilingual text assembly, the exit
+  reading screen, the live list, the token lookup, the signed watchlist, the background
+  alert with its notification, release signing, network permission and keystore handling.
 
-### A dónde apunta la app
+## Attribution
 
-`http://10.0.2.2:8787` por defecto, que es el host visto desde el emulador. Para otro
-destino:
+Market and onchain data from **CoinGecko**. The app displays the attribution next to the
+data on every screen that shows it, and the proxy is what supplies the string — with a key
+the data comes through the CoinGecko API, without one through GeckoTerminal's public API,
+and attributing data to the wrong one of the two is exactly what their
+[attribution guide](https://brand.coingecko.com/resources/attribution-guide) forbids.
 
-```bash
-./gradlew assembleRelease -PlaSalidaProxyUrl=https://mi-proxy.example
-```
-
-El release solo permite HTTP sin cifrar hacia `10.0.2.2`, `localhost` y `127.0.0.1`; a
-cualquier otro host exige HTTPS. El build de debug sí permite HTTP a cualquier host,
-porque un teléfono conectado por USB apunta a la IP del proxy en la red local.
-
-## Licencia
+## Licence
 
 MIT.
