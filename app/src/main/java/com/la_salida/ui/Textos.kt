@@ -2,6 +2,7 @@ package com.la_salida.ui
 
 import com.la_salida.datos.Hallazgo
 import com.la_salida.datos.Nivel
+import com.la_salida.datos.RazonDeAviso
 import java.util.Locale
 
 /**
@@ -19,6 +20,16 @@ enum class Idioma { ES, EN;
 }
 
 data class TextoHallazgo(val titular: String, val detalle: String?)
+/** Un pool del que hay que avisar, ya reducido a lo que el texto necesita. */
+data class AvisoDePool(
+    val nombre: String,
+    val nivel: Nivel,
+    val razon: RazonDeAviso,
+    val nuevos: List<String>,
+)
+
+data class TextoAviso(val titulo: String, val cuerpo: String)
+
 
 object Textos {
 
@@ -51,6 +62,77 @@ object Textos {
         else -> TextoHallazgo(h.id, null)
     }
 
+
+    /**
+     * El texto de la notificación.
+     *
+     * La regla al escribirlo: tiene que decir QUÉ pasó, no que algo pasó. Una
+     * notificación que dice "revisa tus pools" obliga a abrir la app para saber
+     * si valía la pena, y a la tercera vez ya nadie la abre.
+     */
+    fun aviso(avisos: List<AvisoDePool>, idioma: Idioma): TextoAviso {
+        val es = idioma == Idioma.ES
+        val peor = avisos.maxByOrNull { it.nivel.ordinal }?.nivel ?: Nivel.ATENCION
+        val unico = avisos.singleOrNull()
+
+        if (unico != null) {
+            val que = unico.nuevos.firstOrNull()?.let { nombreDeHallazgo(it, idioma) }
+            return TextoAviso(
+                titulo = if (es) "${unico.nombre}: ${nivel(peor, idioma).lowercase()}"
+                else "${unico.nombre}: ${nivel(peor, idioma).lowercase()}",
+                cuerpo = when (unico.razon) {
+                    RazonDeAviso.PRIMERA_REVISION ->
+                        if (es) "Primera revisión desde que lo vigilas. ${que ?: "Hay señales."}"
+                        else "First check since you started watching it. ${que ?: "There are signals."}"
+                    RazonDeAviso.SUBIO_DE_NIVEL ->
+                        if (es) "Empeoró. ${que ?: "Mira el detalle."}"
+                        else "It got worse. ${que ?: "Open it for the detail."}"
+                    RazonDeAviso.HALLAZGO_NUEVO ->
+                        if (es) "Algo nuevo: ${que ?: "mira el detalle"}."
+                        else "Something new: ${que ?: "open it for the detail"}."
+                },
+            )
+        }
+
+        // Varios pools: el resumen nombra los peores y cuenta el resto. Abrir la
+        // app y mirar la lista es lo correcto aquí; no hay un pool que abrir.
+        val nombres = avisos.sortedByDescending { it.nivel.ordinal }.map { it.nombre }
+        val primeros = nombres.take(2).joinToString(", ")
+        val resto = nombres.size - minOf(2, nombres.size)
+        return TextoAviso(
+            titulo = if (es) "${avisos.size} pools que vigilas empeoraron"
+            else "${avisos.size} pools you watch got worse",
+            cuerpo = if (es)
+                if (resto > 0) "$primeros y $resto más. El peor está en ${nivel(peor, idioma).lowercase()}."
+                else "$primeros. El peor está en ${nivel(peor, idioma).lowercase()}."
+            else
+                if (resto > 0) "$primeros and $resto more. The worst is at ${nivel(peor, idioma).lowercase()}."
+                else "$primeros. The worst is at ${nivel(peor, idioma).lowercase()}.",
+        )
+    }
+
+    /**
+     * El nombre corto de un hallazgo, para la notificación.
+     *
+     * Aparte de los textos largos a propósito: en una notificación no cabe
+     * "Este pool se apagó: 12.400 operaciones en 24 horas y 31 en las últimas 6".
+     */
+    private fun nombreDeHallazgo(id: String, idioma: Idioma): String {
+        val es = idioma == Idioma.ES
+        return when (id) {
+            "se_apago" -> if (es) "el pool se apagó" else "the pool went quiet"
+            "pool_inactivo" -> if (es) "casi nadie lo opera" else "almost nobody trades it"
+            "salida_vs_pool" -> if (es) "tu salida ya no cabe en el pool" else "your exit no longer fits the pool"
+            "presion_de_venta" -> if (es) "los vendedores se adelantaron" else "sellers got ahead"
+            "liquidez_retirada" -> if (es) "retiraron liquidez" else "liquidity was pulled"
+            "mismo_que_puso_retiro" -> if (es) "quien puso la liquidez la retiró" else "whoever added the liquidity pulled it"
+            "concentracion" -> if (es) "la tenencia está concentrada" else "holdings are concentrated"
+            "edad_del_pool" -> if (es) "el pool es muy nuevo" else "the pool is very new"
+            "tamano_pool" -> if (es) "el pool es chico" else "the pool is small"
+            else -> id
+        }
+    }
+
     /** Lo que el proxy no pudo mirar. Se dice, no se esconde. */
     fun faltante(id: String, razon: String, idioma: Idioma): String = when (razon) {
         "dex_no_cubierto" -> if (idioma == Idioma.ES)
@@ -61,6 +143,10 @@ object Textos {
             "Hace falta una llave de plan Analyst para leer esto."
         else
             "Reading this needs an Analyst-plan key."
+        "no_en_lote" -> if (idioma == Idioma.ES)
+            "Al vigilar varios pools esto no se pide: es una llamada por pool. Abre el pool y se mira."
+        else
+            "Watching several pools does not request this: it is one call per pool. Open the pool to check it."
         "llave_rechazada" -> if (idioma == Idioma.ES)
             "La llave fue rechazada."
         else

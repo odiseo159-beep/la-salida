@@ -23,17 +23,21 @@ export async function tomarFotos({ incluirHolders = cg.hasKey } = {}) {
   }
   await mkdir(RUTA_DATOS, { recursive: true });
 
+  // La semilla no es lo unico que hay que fotografiar: si alguien firmo una
+  // watchlist con un pool que no esta en la semilla, ese pool es justo el que
+  // le importa. Sin esto, la concentracion y la presion de venta de SUS pools
+  // no tendrian historia con la que comparar.
+  const vigilados = await poolsVigilados();
+  const direcciones = [...new Set([...semilla.map((s) => s.poolAddress), ...vigilados])];
+
   const en = new Date().toISOString();
   let escritas = 0;
   let fallidas = 0;
 
   // Una sola llamada para todos los pools, no una por pool: la API pública
   // corta con 429 a la décima llamada seguida.
-  const pools = await cg.poolsMulti(
-    "solana",
-    semilla.map((s) => s.poolAddress),
-  );
-  fallidas += semilla.length - pools.length;
+  const pools = await cg.poolsMulti("solana", direcciones);
+  fallidas += direcciones.length - pools.length;
 
   for (const pool of pools) {
     try {
@@ -74,6 +78,32 @@ export async function tomarFotos({ incluirHolders = cg.hasKey } = {}) {
     }
   }
   return { en, escritas, fallidas, archivo: ARCHIVO };
+}
+
+/**
+ * Los pools que alguien firmo que vigila, de todas las billeteras.
+ *
+ * Se lee el archivo directo y no por watchlist.leer(), que es por billetera:
+ * aqui no interesa de quien es cada pool, solo que haya que fotografiarlo. Si
+ * el archivo no existe todavia, no hay vigilados y no es un error.
+ */
+async function poolsVigilados() {
+  let texto;
+  try {
+    texto = await readFile(join(RUTA_DATOS, "watchlist.jsonl"), "utf8");
+  } catch {
+    return [];
+  }
+  const pools = new Set();
+  for (const linea of texto.split("\n")) {
+    if (!linea.trim()) continue;
+    try {
+      for (const p of JSON.parse(linea).pools ?? []) pools.add(p);
+    } catch {
+      // Una linea corrupta no debe tumbar la ronda de fotos.
+    }
+  }
+  return [...pools];
 }
 
 /** Lee las fotos de un pool, de la más vieja a la más nueva. */

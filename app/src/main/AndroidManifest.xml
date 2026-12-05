@@ -3,6 +3,10 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Desde Android 13 notificar necesita permiso en tiempo de ejecucion.
+         Sin el, el aviso se construye y se descarta en silencio, asi que la app
+         lo pide y dice en pantalla si no lo tiene. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="true"

@@ -1,7 +1,12 @@
 package com.la_salida
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
@@ -16,12 +21,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.core.content.ContextCompat
+import com.la_salida.aviso.Avisos
 import com.la_salida.ui.Idioma
 import com.la_salida.ui.PantallaSalida
 import com.la_salida.ui.Textos
@@ -30,9 +38,19 @@ import com.solanamobile.seekerconnect.compose.SeekerConnectButton
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
 
 class MainActivity : ComponentActivity() {
+
+    private val pedirNotificaciones =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* la pantalla lo refleja */ }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        // El canal se crea aqui y no al notificar: crearlo desde un trabajo en
+        // segundo plano funciona, pero la primera notificacion llegaria sin el
+        // nombre ni la importancia que le pusimos.
+        Avisos.prepararCanal(this, Idioma.delSistema())
+        pedirPermisoDeNotificar()
 
         setContent {
             LaSalidaTheme {
@@ -40,6 +58,19 @@ class MainActivity : ComponentActivity() {
                 val billetera by viewModel.uiState.collectAsStateWithLifecycle()
                 val salida by viewModel.salida.collectAsStateWithLifecycle()
                 val idioma = remember { Idioma.delSistema() }
+
+                // Al arrancar: lo que ya se vigilaba en este telefono, y el
+                // pool que venga de una notificacion tocada. Lo segundo es lo
+                // que hace que el aviso sirva: tocarlo y estar ya mirando el
+                // pool del que te aviso.
+                LaunchedEffect(Unit) {
+                    viewModel.cargarVigiladosLocales()
+                    intent?.getStringExtra(Avisos.EXTRA_POOL)?.let { pool ->
+                        viewModel.abrirPool(pool)
+                        // Se quita para que girar la pantalla no lo reabra.
+                        intent.removeExtra(Avisos.EXTRA_POOL)
+                    }
+                }
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Column(Modifier.padding(innerPadding)) {
@@ -54,6 +85,7 @@ class MainActivity : ComponentActivity() {
                             },
                             cuantosVigilados = salida.vigilados.size,
                             firmando = salida.firmando,
+                            onRevisarAhora = viewModel::revisarAhora,
                             onDisconnect = { viewModel.disconnect() },
                         )
                         PantallaSalida(
@@ -70,6 +102,22 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /**
+     * Pide permiso para notificar, una vez.
+     *
+     * Antes de Android 13 no habia permiso que pedir. Desde Android 13, sin el,
+     * la notificacion se construye y el sistema la descarta sin decir nada: es
+     * la clase de fallo que no se ve hasta el dia de la demo.
+     */
+    private fun pedirPermisoDeNotificar() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val concedido = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!concedido) pedirNotificaciones.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
 }
 
 @Composable
@@ -82,6 +130,7 @@ private fun Encabezado(
     firmando: Boolean,
     onConnect: () -> Unit,
     onFirmarWatchlist: () -> Unit,
+    onRevisarAhora: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -99,18 +148,31 @@ private fun Encabezado(
                 }
             }
         }
-        if (direccion != null) {
-            TextButton(
-                onClick = onFirmarWatchlist,
-                // Sin pools marcados no hay nada que firmar: mejor deshabilitar
-                // el botón que mandar a la billetera un mensaje vacío.
-                enabled = !ocupado && !firmando && cuantosVigilados > 0,
-            ) {
-                Text(
-                    if (idioma == Idioma.ES) "Firmar watchlist ($cuantosVigilados)"
-                    else "Sign watchlist ($cuantosVigilados)",
-                    style = MaterialTheme.typography.labelLarge,
-                )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (direccion != null) {
+                TextButton(
+                    onClick = onFirmarWatchlist,
+                    // Sin pools marcados no hay nada que firmar: mejor deshabilitar
+                    // el botón que mandar a la billetera un mensaje vacío.
+                    enabled = !ocupado && !firmando && cuantosVigilados > 0,
+                ) {
+                    Text(
+                        if (idioma == Idioma.ES) "Firmar watchlist ($cuantosVigilados)"
+                        else "Sign watchlist ($cuantosVigilados)",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+            // Visible siempre que haya algo vigilado, también sin billetera
+            // conectada: la vigilancia ya está firmada y guardada, y poder
+            // dispararla a mano es lo que hace que la alerta se pueda probar.
+            if (cuantosVigilados > 0) {
+                TextButton(onClick = onRevisarAhora) {
+                    Text(
+                        if (idioma == Idioma.ES) "Revisar ahora" else "Check now",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
         }
         mensaje?.let {

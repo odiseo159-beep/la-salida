@@ -93,6 +93,42 @@ class Api(private val base: String = BuildConfig.PROXY_URL) {
         (0 until pools.length()).map { pools.getString(it) }
     }
 
+    /**
+     * El estado de varios pools en una sola llamada.
+     *
+     * Esto es lo que consulta el trabajo en segundo plano. Una llamada y no una
+     * por pool: la API pública corta con 429 a la décima seguida, y un trabajo
+     * que se corta a la mitad avisaría de unos pools y callaría de otros.
+     */
+    suspend fun vigilancia(pools: List<String>, posicionUsd: Double?): List<EstadoVigilado> =
+        withContext(Dispatchers.IO) {
+            if (pools.isEmpty()) return@withContext emptyList()
+            val tamano = posicionUsd?.let { "&size=$it" } ?: ""
+            val o = obtener(
+                "/v1/vigilancia?network=solana&pools=${codificar(pools.joinToString(","))}$tamano",
+            )
+            val arreglo = o.optJSONArray("pools") ?: JSONArray()
+            (0 until arreglo.length()).map { i ->
+                val e = arreglo.getJSONObject(i)
+                val p = e.optJSONObject("pool")
+                val hs = e.optJSONArray("hallazgos") ?: JSONArray()
+                val fs = e.optJSONArray("faltantes") ?: JSONArray()
+                EstadoVigilado(
+                    direccion = p?.optString("address") ?: "",
+                    nombre = p?.optStringOrNull("name"),
+                    nivel = Nivel.de(e.optStringOrNull("nivel")),
+                    hallazgos = (0 until hs.length()).map { k ->
+                        val h = hs.getJSONObject(k)
+                        HallazgoBreve(h.optString("id"), Nivel.de(h.optStringOrNull("level")))
+                    },
+                    faltantes = (0 until fs.length()).map { k ->
+                        val f = fs.getJSONObject(k)
+                        Faltante(f.optString("id"), f.optString("razon"))
+                    },
+                )
+            }
+        }
+
     /** Dice si el proxy está vivo, si tiene llave Analyst y a quién atribuir. */
     suspend fun salud(): Salud = withContext(Dispatchers.IO) {
         val o = obtener("/health")

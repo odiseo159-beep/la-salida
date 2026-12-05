@@ -10,6 +10,7 @@
 import { createServer } from "node:http";
 import * as cg from "./cg.js";
 import { lecturaDeSalida, UMBRALES } from "./exit.js";
+import { vigilar } from "./vigilancia.js";
 import { leerSemilla } from "./semilla.js";
 import { arrancarPoller } from "./poller.js";
 import * as watchlist from "./watchlist.js";
@@ -90,6 +91,10 @@ function validarTamano(valor) {
   return n;
 }
 
+// El mismo techo que la watchlist: no tiene sentido vigilar mas pools de los
+// que se pueden firmar.
+const MAXIMO_VIGILADOS = 50;
+
 const rutas = {
   "GET /health": async (_url, res) => {
     json(res, 200, {
@@ -164,6 +169,27 @@ const rutas = {
     const r = await watchlist.guardar(cuerpo);
     if (!r.ok) return malaPeticion(res, r.error);
     json(res, 200, { guardado: true, pools: r.pools });
+  },
+
+  // El estado de varios pools en una llamada. La usa el trabajo en segundo
+  // plano de la app para decidir si te avisa, y también la lista de entrada
+  // para poder pintar el nivel de cada pool sin abrirlos uno por uno.
+  "GET /v1/vigilancia": async (url, res) => {
+    const red = validarRed(url.searchParams.get("network"));
+    if (!red) return malaPeticion(res, "network no soportada. Hoy solo: solana.");
+    const pools = (url.searchParams.get("pools") ?? "").split(",").filter(Boolean);
+    if (!pools.length) return malaPeticion(res, "pools no puede ir vacío.");
+    if (pools.length > MAXIMO_VIGILADOS) {
+      return malaPeticion(res, `No más de ${MAXIMO_VIGILADOS} pools por llamada.`);
+    }
+    if (!pools.every((p) => validarDireccion(p))) {
+      return malaPeticion(res, "cada pool debe ser una dirección base58 válida.");
+    }
+    const tamano = validarTamano(url.searchParams.get("size"));
+    if (Number.isNaN(tamano)) return malaPeticion(res, "size debe ser un número positivo en USD.");
+
+    const r = await vigilar(red, pools, { posicionUsd: tamano });
+    json(res, 200, { ...r, atribucion: cg.atribucion });
   },
 
   "GET /v1/exit/token": async (url, res) => {

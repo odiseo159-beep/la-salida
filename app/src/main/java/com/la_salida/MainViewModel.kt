@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import com.la_salida.datos.Api
 import com.la_salida.datos.LecturaDeSalida
+import com.la_salida.aviso.Memoria
+import com.la_salida.aviso.VigilanteWorker
 import com.la_salida.datos.PoolSemilla
 import com.la_salida.datos.Salud
 import com.la_salida.datos.Atribucion
@@ -92,6 +94,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .launchIn(viewModelScope)
         viewModelScope.launch { seekerConnect.restore() }
         cargarSemilla()
+    }
+
+    /**
+     * Los pools que ya estaban vigilados en este teléfono.
+     *
+     * Se lee de la memoria local y no del proxy: la watchlist firmada vive en
+     * el servidor, pero quién la firmó en ESTE teléfono es cosa de aquí, y
+     * así las casillas aparecen marcadas antes de conectar la billetera.
+     */
+    fun cargarVigiladosLocales() {
+        val memoria = Memoria(getApplication())
+        val pools = memoria.pools
+        if (pools.isNotEmpty()) {
+            _salida.update { it.copy(vigilados = pools, posicionUsd = memoria.posicionUsd) }
+            // Si hay pools vigilados, el trabajo debe estar programado. Puede no
+            // estarlo: el sistema cancela el trabajo si se borran los datos de
+            // la app. KEEP hace que llamarlo de nuevo no reinicie el reloj.
+            VigilanteWorker.programar(getApplication())
+        }
     }
 
     fun cargarSemilla() = viewModelScope.launch {
@@ -182,6 +203,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 fecha = fecha,
                 firmaBase58 = Base58.encodeToString(firma),
             )
+            // Firmar es lo que enciende la vigilancia. Antes de esto no hay
+            // nada que revisar en segundo plano; despues de esto la app ya
+            // puede avisarte sin que la abras, que es para lo que existe.
+            val memoria = Memoria(getApplication())
+            memoria.pools = guardados
+            memoria.posicionUsd = _salida.value.posicionUsd
+            // Lo visto se olvida a proposito: la watchlist cambio, asi que la
+            // proxima revision cuenta como la primera y te dice como estan hoy
+            // los pools que acabas de marcar.
+            memoria.olvidar()
+            VigilanteWorker.programar(getApplication())
+            VigilanteWorker.revisarAhora(getApplication())
+
             _salida.update { it.copy(vigilados = guardados, firmando = false) }
             _uiState.update { it.copy(message = "Watchlist firmada: ${guardados.size} pools.") }
         } catch (e: SeekerConnectException) {
@@ -199,9 +233,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cambiarPosicion(usd: Double) {
         _salida.update { it.copy(posicionUsd = usd) }
+        // La revisión en segundo plano usa el mismo tamaño: si no, te avisaría
+        // de una salida que no es la tuya.
+        Memoria(getApplication()).posicionUsd = usd
         // Si hay un pool abierto, la lectura se recalcula con el nuevo tamaño:
         // el porcentaje del pool que representa tu salida depende de esto.
         _salida.value.poolAbierto?.let { abrirPool(it) }
+    }
+
+    /**
+     * Una revisión ahora mismo, por el mismo camino que la periódica.
+     *
+     * Existe porque una alerta que solo se puede ver esperando media hora no se
+     * puede ni demostrar ni depurar. Y pasa por WorkManager en vez de llamar a
+     * la API directo: si este botón probara otro camino, podría funcionar él y
+     * no funcionar la alerta de verdad.
+     */
+    fun revisarAhora() {
+        val memoria = Memoria(getApplication())
+        if (memoria.pools.isEmpty()) {
+            _salida.update {
+                it.copy(error = "Primero firma la watchlist: es lo que dice qué vigilar.")
+            }
+            return
+        }
+        VigilanteWorker.revisarAhora(getApplication())
+        _uiState.update { it.copy(message = "Revisando ${memoria.pools.size} pools…") }
     }
 
     fun connect(host: ComponentActivity) = host.lifecycleScope.launch {

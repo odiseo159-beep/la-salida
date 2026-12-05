@@ -83,6 +83,33 @@ data class LecturaDeSalida(
     val atribucion: Atribucion?,
 )
 
+/**
+ * El estado de un pool vigilado, leido en lote.
+ *
+ * Trae el nivel y QUE hallazgos hay, sin los numeros de cada uno: con eso basta
+ * para decidir si hay que avisar, y los numeros se piden al abrir el pool. Asi
+ * una revision de veinte pools sigue siendo una respuesta pequena, que es lo
+ * que necesita un trabajo que corre en segundo plano cada media hora.
+ */
+data class EstadoVigilado(
+    val direccion: String,
+    val nombre: String?,
+    val nivel: Nivel,
+    val hallazgos: List<HallazgoBreve>,
+    val faltantes: List<Faltante>,
+)
+
+data class HallazgoBreve(val id: String, val nivel: Nivel)
+
+/**
+ * Por que vale la pena despertar a alguien por un pool.
+ *
+ * Son tres y solo tres. Lo que no esta en esta lista no avisa: que un pool
+ * MEJORE es una buena noticia, y una buena noticia no justifica una
+ * notificacion.
+ */
+enum class RazonDeAviso { PRIMERA_REVISION, SUBIO_DE_NIVEL, HALLAZGO_NUEVO }
+
 /** Un pool del conjunto semilla, para la lista de entrada. */
 data class PoolSemilla(
     val direccion: String,

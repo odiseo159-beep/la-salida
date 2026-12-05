@@ -299,7 +299,9 @@ export function lecturaDeSalida(pool, opciones = {}) {
           ? `Los eventos de liquidez solo existen para PumpSwap y Meteora DAMM v2. Este pool está en ${pool.dex ?? "otro DEX"}, así que no podemos mostrar quién retiró ni cuándo.`
           : eventos.unavailable === "sin_llave"
             ? "Hace falta una llave de plan Analyst para leer los eventos de liquidez."
-            : "La llave fue rechazada al pedir los eventos de liquidez.",
+            : eventos.unavailable === "no_en_lote"
+              ? "En la vigilancia de varios pools no se piden los eventos de liquidez: son una llamada por pool. Abre el pool y se miran."
+              : "La llave fue rechazada al pedir los eventos de liquidez.",
     });
   } else if (eventos?.events?.length) {
     const desde = ahora.getTime() - 24 * 3_600_000;
@@ -376,7 +378,9 @@ export function lecturaDeSalida(pool, opciones = {}) {
       explicacion:
         holders.unavailable === "sin_llave"
           ? "Hace falta una llave de plan Analyst para leer los mayores holders."
-          : "No hay datos de holders para este token.",
+          : holders.unavailable === "no_en_lote"
+            ? "En la vigilancia de varios pools no se pide la concentración: es una llamada por pool. Abre el pool y se mira."
+            : "No hay datos de holders para este token.",
     });
   } else if (holders?.holders?.length) {
     const top10 = holders.holders

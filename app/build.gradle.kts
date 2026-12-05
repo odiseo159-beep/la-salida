@@ -93,6 +93,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.multimult)
+    implementation(libs.androidx.work.runtime)
     implementation(libs.seeker.connect)
     implementation(libs.seeker.connect.compose)
     testImplementation(libs.junit)
