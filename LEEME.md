@@ -72,6 +72,7 @@ una API abierta a quien encuentre la URL.
 Cero dependencias. Solo hace falta **Node 22 o mayor**; no hay `npm install`.
 
 ```bash
+git clone https://github.com/odiseo159-beep/la-salida && cd la-salida
 cd proxy
 cp .env.example .env     # opcional: pega tu llave Analyst en COINGECKO_API_KEY
 node src/server.js       # http://localhost:8787

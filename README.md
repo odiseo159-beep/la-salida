@@ -20,6 +20,8 @@ the other thing: whether the door is still open.
 ## The 60-second version
 
 ```bash
+git clone https://github.com/odiseo159-beep/la-salida && cd la-salida
+
 # 1. the proxy (Node 22+, zero dependencies, no npm install)
 cd proxy && node src/server.js          # http://localhost:8787
 
