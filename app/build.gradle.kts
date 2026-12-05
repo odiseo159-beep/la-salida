@@ -1,7 +1,28 @@
+import java.io.File
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
 }
+
+// Firma de release. El keystore vive FUERA del repo y nunca se commitea.
+// Se busca, en orden: la variable de entorno LA_SALIDA_KEYSTORE_PROPERTIES,
+// o un keystore.properties en la raíz del proyecto.
+// Si no hay ninguno (el caso de un juez que clona el repo), el release se firma
+// con la llave de debug para que el APK siga siendo instalable.
+val keystoreProps = Properties().apply {
+    val fromEnv = System.getenv("LA_SALIDA_KEYSTORE_PROPERTIES")?.let { File(it) }
+    val fromRoot = rootProject.file("keystore.properties")
+    val source = when {
+        fromEnv != null && fromEnv.exists() -> fromEnv
+        fromRoot.exists() -> fromRoot
+        else -> null
+    }
+    if (source != null) FileInputStream(source).use { load(it) }
+}
+val hasReleaseKeystore = keystoreProps.getProperty("storeFile") != null
 
 android {
     namespace = "com.la_salida"
@@ -17,8 +38,24 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
