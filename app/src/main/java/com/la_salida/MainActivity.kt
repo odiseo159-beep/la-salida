@@ -6,22 +6,25 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.la_salida.ui.Idioma
+import com.la_salida.ui.PantallaSalida
+import com.la_salida.ui.Textos
 import com.la_salida.ui.theme.LaSalidaTheme
 import com.solanamobile.seekerconnect.compose.SeekerConnectButton
 import com.solanamobile.seekerconnect.compose.SeekerConnectDialogs
@@ -34,16 +37,31 @@ class MainActivity : ComponentActivity() {
         setContent {
             LaSalidaTheme {
                 val viewModel: MainViewModel = viewModel()
-                val state by viewModel.uiState.collectAsStateWithLifecycle()
+                val billetera by viewModel.uiState.collectAsStateWithLifecycle()
+                val salida by viewModel.salida.collectAsStateWithLifecycle()
+                val idioma = remember { Idioma.delSistema() }
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    WalletScreen(
-                        state = state,
-                        onConnect = { viewModel.connect(this) },
-                        onSignMessage = { viewModel.signMessage(this, "Hello from La Salida!") },
-                        onDisconnect = { viewModel.disconnect() },
-                        modifier = Modifier.padding(innerPadding),
-                    )
+                    Column(Modifier.padding(innerPadding)) {
+                        Encabezado(
+                            idioma = idioma,
+                            direccion = billetera.address,
+                            ocupado = billetera.isLoading,
+                            mensaje = billetera.message,
+                            onConnect = { viewModel.connect(this@MainActivity) },
+                            onSignMessage = {
+                                viewModel.signMessage(this@MainActivity, "La Salida: watchlist")
+                            },
+                            onDisconnect = { viewModel.disconnect() },
+                        )
+                        PantallaSalida(
+                            estado = salida,
+                            idioma = idioma,
+                            onAbrirPool = viewModel::abrirPool,
+                            onCerrarPool = viewModel::cerrarPool,
+                            onCambiarPosicion = viewModel::cambiarPosicion,
+                        )
+                    }
                 }
                 SeekerConnectDialogs(viewModel.dialogs)
             }
@@ -52,71 +70,40 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun WalletScreen(
-    state: WalletUiState,
+private fun Encabezado(
+    idioma: Idioma,
+    direccion: String?,
+    ocupado: Boolean,
+    mensaje: String?,
     onConnect: () -> Unit,
     onSignMessage: () -> Unit,
     onDisconnect: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = "La Salida + Seeker Connect",
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-        )
-        if (state.address == null) {
-            SeekerConnectButton(onClick = onConnect, enabled = !state.isLoading)
-        } else {
-            Text(
-                text = "Connected: ${state.address.take(4)}…${state.address.takeLast(4)}",
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Button(onClick = onSignMessage, enabled = !state.isLoading) {
-                Text("Sign message")
-            }
-            OutlinedButton(onClick = onDisconnect, enabled = !state.isLoading) {
-                Text("Disconnect")
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(Textos.titulo(idioma), style = MaterialTheme.typography.headlineSmall)
+            if (direccion == null) {
+                SeekerConnectButton(onClick = onConnect, enabled = !ocupado)
+            } else {
+                TextButton(onClick = onDisconnect, enabled = !ocupado) {
+                    Text("${direccion.take(4)}…${direccion.takeLast(4)}")
+                }
             }
         }
-        state.message?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-            )
+        if (direccion != null) {
+            TextButton(onClick = onSignMessage, enabled = !ocupado) {
+                Text(
+                    if (idioma == Idioma.ES) "Firmar watchlist" else "Sign watchlist",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
         }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun WalletScreenDisconnectedPreview() {
-    LaSalidaTheme {
-        WalletScreen(
-            state = WalletUiState(),
-            onConnect = {},
-            onSignMessage = {},
-            onDisconnect = {},
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun WalletScreenConnectedPreview() {
-    LaSalidaTheme {
-        WalletScreen(
-            state = WalletUiState(address = "Ho5vmods3ZvjAegHJ8mZTnDa1zbp2Rw4HDNy8Ni2bjfU"),
-            onConnect = {},
-            onSignMessage = {},
-            onDisconnect = {},
-        )
+        mensaje?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }

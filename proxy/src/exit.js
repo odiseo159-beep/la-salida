@@ -4,6 +4,11 @@
 // de dónde sale el número y es justo lo que el track castiga. En su lugar esto
 // devuelve hallazgos con nombre: cada uno trae su valor, el umbral con el que se
 // comparó, y de qué endpoint salió. El titular es el peor hallazgo, no un promedio.
+//
+// Idioma: cada hallazgo trae `datos`, los números crudos con los que la app arma
+// su propia frase en el idioma que quiera. `titular` y `detalle` vienen en
+// español como comodidad para leer la respuesta con curl y para el README; la
+// app NO los usa.
 
 export const UMBRALES = {
   // Tu salida como porcentaje de la reserva total del pool.
@@ -115,6 +120,7 @@ export function lecturaDeSalida(pool, opciones = {}) {
       detalle: `Quieres sacar ${usd(posicionUsd)} de un pool que tiene ${usd(pool.reserveUsd)} en total.`,
       valor: share,
       umbral: u,
+      datos: { posicionUsd, reservaUsd: pool.reserveUsd, share, dex: pool.dex },
       // El impacto estimado solo tiene sentido en producto constante.
       impactoEstimado: esProductoConstante ? share / (share + 0.5) : null,
       impactoNota: esProductoConstante
@@ -129,6 +135,7 @@ export function lecturaDeSalida(pool, opciones = {}) {
       titular: `El pool tiene ${usd(pool.reserveUsd)}.`,
       detalle: "Dinos cuánto quieres sacar y te decimos qué porcentaje del pool es.",
       valor: pool.reserveUsd,
+      datos: { reservaUsd: pool.reserveUsd },
       fuente: "reserve_in_usd del pool (GeckoTerminal, sin llave)",
     });
   }
@@ -159,6 +166,12 @@ export function lecturaDeSalida(pool, opciones = {}) {
           : "Sigue operándose, pero más lento que hace unas horas. El volumen de 24 horas te va a sonar mejor de lo que está.",
       valor: apagon.ritmo,
       umbral: UMBRALES.apagon,
+      datos: {
+        operaciones24: apagon.operaciones24,
+        operaciones6: apagon.operaciones6,
+        esperadas6: Math.round(apagon.esperadas6),
+        ritmo: apagon.ritmo,
+      },
       fuente: "transactions del pool: operaciones de 6 h contra el ritmo de 24 h",
     });
   } else if (!ventana) {
@@ -173,6 +186,7 @@ export function lecturaDeSalida(pool, opciones = {}) {
       detalle:
         "Un pool que casi no se mueve es un pool del que cuesta salir: no hay quien te compre.",
       valor: u24,
+      datos: { participantes24: u24 },
       fuente: "transactions del pool, participantes únicos en 24 h",
     });
   }
@@ -199,6 +213,16 @@ export function lecturaDeSalida(pool, opciones = {}) {
       valor: corto,
       valorBase: largo,
       umbral: u,
+      datos: {
+        shareCorto: corto,
+        shareLargo: largo,
+        ventanaCorta: nombreCorto,
+        ventanaLarga: nombreLargo,
+        vendedoresCorto: Number(datosCorto.sellers ?? 0),
+        compradoresCorto: Number(datosCorto.buyers ?? 0),
+        vendedoresLargo: Number(datosLargo.sellers ?? 0),
+        compradoresLargo: Number(datosLargo.buyers ?? 0),
+      },
       fuente: `transactions del pool, vendedores y compradores ÚNICOS en ${nombreCorto} contra ${nombreLargo} (no número de operaciones, que los bots inflan)`,
     });
   }
@@ -222,6 +246,7 @@ export function lecturaDeSalida(pool, opciones = {}) {
           : "Hay historia suficiente para comparar.",
       valor: horas,
       umbral: UMBRALES.edadHoras,
+      datos: { horas, creadoEn: pool.createdAt },
       fuente: "pool_created_at (GeckoTerminal, sin llave)",
     });
   }
@@ -261,6 +286,14 @@ export function lecturaDeSalida(pool, opciones = {}) {
           : `Retirado ${usd(retirado)}, agregado ${usd(agregado)}.`,
         valor: share,
         umbral: u,
+        datos: {
+          netoUsd: neto,
+          retiradoUsd: retirado,
+          agregadoUsd: agregado,
+          reservaUsd: pool.reserveUsd,
+          share,
+          completo: eventos.completo !== false,
+        },
         evidencia: mayor ? { txHash: mayor.txHash, from: mayor.from, at: mayor.at, usd: mayor.usd } : null,
         fuente: "liquidity_events del pool (CoinGecko, plan Analyst)",
       });
@@ -285,6 +318,12 @@ export function lecturaDeSalida(pool, opciones = {}) {
         titular: "La misma billetera que puso la liquidez la retiró.",
         detalle: `${salida.from.slice(0, 4)}…${salida.from.slice(-4)} sacó ${usd(salida.usd)} el ${new Date(salida.at).toISOString().slice(0, 16).replace("T", " ")} UTC. Es ${pct((salida.usd ?? 0) / (pool.reserveUsd || 1))} de lo que el pool tiene hoy.`,
         valor: salida.usd,
+        datos: {
+          usd: salida.usd,
+          reservaUsd: pool.reserveUsd,
+          share: (salida.usd ?? 0) / (pool.reserveUsd || 1),
+          en: salida.at,
+        },
         evidencia: { txHash: salida.txHash, from: salida.from, at: salida.at, usd: salida.usd },
         fuente: "liquidity_events del pool, comparando tx_from_address de add contra remove",
       });
@@ -318,6 +357,7 @@ export function lecturaDeSalida(pool, opciones = {}) {
             : "Si una de ellas vende, sales detrás de ella.",
         valor: top10,
         umbral: u,
+        datos: { top10, cuantos: Math.min(10, holders.holders.length) },
         fuente: "top_holders del token (CoinGecko, plan Analyst). Solo el valor de hoy: este endpoint no tiene historia.",
       });
     }

@@ -1,0 +1,271 @@
+package com.la_salida.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.la_salida.SalidaUiState
+import com.la_salida.datos.Hallazgo
+import com.la_salida.datos.Nivel
+import com.la_salida.datos.PoolSemilla
+
+// Un color por nivel. Tres, no un degradado: el nivel es una decisión, no una
+// temperatura.
+private val ROJO = Color(0xFFB3261E)
+private val AMBAR = Color(0xFF8A6100)
+private val NEUTRO = Color(0xFF4A4744)
+
+private fun colorDe(nivel: Nivel): Color = when (nivel) {
+    Nivel.ALARMA -> ROJO
+    Nivel.ATENCION -> AMBAR
+    Nivel.INFO -> NEUTRO
+}
+
+@Composable
+fun PantallaSalida(
+    estado: SalidaUiState,
+    idioma: Idioma,
+    onAbrirPool: (String) -> Unit,
+    onCerrarPool: () -> Unit,
+    onCambiarPosicion: (Double) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        CampoPosicion(estado.posicionUsd, idioma, onCambiarPosicion)
+
+        estado.error?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = ROJO, style = MaterialTheme.typography.bodySmall)
+        }
+
+        // Si el proxy no tiene llave Analyst, decirlo aquí y no fingir que la
+        // lectura está completa.
+        if (estado.llaveAnalyst == false && estado.sinLlaveFalta.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (idioma == Idioma.ES)
+                    "Sin llave Analyst: no se pueden mirar los retiros de liquidez ni la concentración."
+                else
+                    "No Analyst key: liquidity removals and concentration cannot be read.",
+                color = AMBAR,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        when {
+            estado.cargandoSemilla -> Cargando()
+            estado.poolAbierto != null -> DetalleDelPool(estado, idioma, onCerrarPool)
+            else -> ListaDePools(estado.semilla, idioma, onAbrirPool)
+        }
+    }
+}
+
+@Composable
+private fun CampoPosicion(
+    posicionUsd: Double,
+    idioma: Idioma,
+    onCambiar: (Double) -> Unit,
+) {
+    var texto by remember(posicionUsd) { mutableStateOf(posicionUsd.toInt().toString()) }
+    OutlinedTextField(
+        value = texto,
+        onValueChange = { nuevo ->
+            texto = nuevo.filter { it.isDigit() }.take(12)
+            texto.toDoubleOrNull()?.let { if (it > 0) onCambiar(it) }
+        },
+        label = {
+            Text(
+                if (idioma == Idioma.ES) "¿Cuánto quieres sacar? (USD)"
+                else "How much do you want out? (USD)",
+            )
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun ListaDePools(
+    pools: List<PoolSemilla>,
+    idioma: Idioma,
+    onAbrir: (String) -> Unit,
+) {
+    if (pools.isEmpty()) {
+        Text(
+            if (idioma == Idioma.ES)
+                "No hay pools. ¿Está corriendo el proxy?"
+            else
+                "No pools. Is the proxy running?",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        return
+    }
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(pools, key = { it.direccion }) { pool ->
+            Card(
+                onClick = { onAbrir(pool.direccion) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(8.dp),
+                elevation = CardDefaults.cardElevation(0.dp),
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text(
+                        pool.nombre ?: pool.direccion.take(12),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    pool.dex?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = NEUTRO)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetalleDelPool(
+    estado: SalidaUiState,
+    idioma: Idioma,
+    onCerrar: () -> Unit,
+) {
+    val lectura = estado.lectura
+    Column {
+        TextButton(onClick = onCerrar) {
+            Text(if (idioma == Idioma.ES) "‹ Volver" else "‹ Back")
+        }
+        if (estado.cargandoLectura || lectura == null) {
+            Cargando()
+            return@Column
+        }
+
+        Text(
+            lectura.pool.nombre ?: lectura.pool.direccion.take(12),
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                color = colorDe(lectura.nivel),
+                shape = RoundedCornerShape(4.dp),
+            ) {
+                Text(
+                    Textos.nivel(lectura.nivel, idioma).uppercase(),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+            lectura.pool.dex?.let {
+                Text(
+                    "  $it",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NEUTRO,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(lectura.hallazgos, key = { it.id }) { h -> FilaHallazgo(h, idioma) }
+
+            if (lectura.faltantes.isNotEmpty()) {
+                item {
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    Text(
+                        if (idioma == Idioma.ES) "Lo que no se pudo mirar"
+                        else "What could not be checked",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+                items(lectura.faltantes, key = { it.id }) { f ->
+                    Text(
+                        Textos.faltante(f.id, f.razon, idioma),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NEUTRO,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilaHallazgo(h: Hallazgo, idioma: Idioma) {
+    val texto = Textos.de(h, idioma)
+    Column(Modifier.fillMaxWidth()) {
+        Row {
+            Surface(
+                color = colorDe(h.nivel),
+                shape = RoundedCornerShape(2.dp),
+                modifier = Modifier.height(18.dp),
+            ) { Text("  ", style = MaterialTheme.typography.labelSmall) }
+            Spacer(Modifier.height(0.dp))
+            Column(Modifier.padding(start = 8.dp)) {
+                Text(texto.titular, style = MaterialTheme.typography.bodyLarge)
+                texto.detalle?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = NEUTRO)
+                }
+                // La fuente se muestra siempre. Un número sin su origen no sirve
+                // para decidir si sales o no.
+                h.fuente?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NEUTRO,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+                h.evidencia?.let { ev ->
+                    Text(
+                        "tx ${ev.txHash.take(8)}…${ev.txHash.takeLast(8)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = NEUTRO,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Cargando() {
+    Row(
+        Modifier.fillMaxWidth().padding(24.dp),
+        horizontalArrangement = Arrangement.Center,
+    ) { CircularProgressIndicator() }
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Solo en debug: permite HTTP sin cifrar a cualquier host, porque un teléfono
+  conectado por USB apunta a la IP del proxy en la red local, que no es
+  localhost. El release NO lleva esto.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application
+        android:usesCleartextTraffic="true"
+        tools:replace="android:usesCleartextTraffic" />
+</manifest>

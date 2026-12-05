@@ -36,6 +36,13 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // A dónde apunta la app. 10.0.2.2 es el host visto desde el emulador.
+        // Para un teléfono por USB o un proxy desplegado, pásalo al compilar:
+        //   ./gradlew assembleRelease -PlaSalidaProxyUrl=https://mi-proxy.example
+        val proxyUrl =
+            (project.findProperty("laSalidaProxyUrl") as String?) ?: "http://10.0.2.2:8787"
+        buildConfigField("String", "PROXY_URL", "\"$proxyUrl\"")
     }
 
     signingConfigs {
@@ -70,6 +77,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

@@ -113,7 +113,26 @@ node src/poller.js
 Trae todos los pools en **una sola llamada** (`/pools/multi/`), porque la API pública
 corta con 429 a la décima llamada seguida.
 
-### 3. La app Android
+### 3. La prueba del contrato entre el proxy y la app
+
+El proxy manda `id`, `nivel`, `valor` y `datos` —los números crudos—; la frase la arma
+la app, en español o en inglés. Eso deja una grieta: si el proxy manda `netoUsd` y la app
+lee `neto`, nada falla, solo sale un guion en la pantalla. Es la clase de error que llega
+hasta el juez.
+
+Así que se verifica, sin red y sin llave, con pools sintéticos armados para disparar
+**todos** los hallazgos, incluidos los que dependen del plan Analyst:
+
+```bash
+cd proxy
+node tools/verificar-claves.mjs
+```
+
+Compara las claves que emite cada hallazgo contra las que
+[`Textos.kt`](app/src/main/java/com/la_salida/ui/Textos.kt) lee, en los dos sentidos, y
+devuelve código 1 si hay desajuste.
+
+### 4. La app Android
 
 Proyecto nativo de Android, hecho desde el template oficial
 `npx solana-mobile@latest create` (`kotlin-compose-minimal`): Kotlin, Jetpack Compose y
@@ -137,8 +156,24 @@ instalable. El keystore nunca está en el repo.
 Repo nuevo, creado el 4 de diciembre de 2026. El primer commit es el template oficial sin
 tocar, para que se vea exactamente qué es del template y qué es de diciembre:
 
-- `proxy/` completo: cliente de datos, reglas de salida, servidor y poller.
-- La firma de release, el permiso de red y el manejo del keystore en la app.
+- `proxy/` completo: cliente de datos, reglas de salida, servidor, poller y la prueba del
+  contrato de claves.
+- En la app: la capa de red contra el proxy, los modelos, el armado bilingüe de los
+  textos, la pantalla de la lectura de salida, la firma de release, el permiso de red y
+  el manejo del keystore.
+
+### A dónde apunta la app
+
+`http://10.0.2.2:8787` por defecto, que es el host visto desde el emulador. Para otro
+destino:
+
+```bash
+./gradlew assembleRelease -PlaSalidaProxyUrl=https://mi-proxy.example
+```
+
+El release solo permite HTTP sin cifrar hacia `10.0.2.2`, `localhost` y `127.0.0.1`; a
+cualquier otro host exige HTTPS. El build de debug sí permite HTTP a cualquier host,
+porque un teléfono conectado por USB apunta a la IP del proxy en la red local.
 
 ## Licencia
 
