@@ -52,7 +52,7 @@ try {
   }
   comprobar(
     "la atribución nombra a quien da los datos",
-    /CoinGecko|GeckoTerminal/.test(salud.atribucion?.texto ?? ""),
+    /coingecko|geckoterminal/i.test(salud.atribucion?.texto ?? ""),
     salud.atribucion?.texto,
   );
   comprobar(

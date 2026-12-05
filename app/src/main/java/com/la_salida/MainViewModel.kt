@@ -31,6 +31,9 @@ import kotlinx.coroutines.launch
 /** Largo de una firma ed25519, en bytes. */
 private const val LARGO_FIRMA = 64
 
+/** La fuente de lista que no viene del proxy, sino de lo que vigilas. */
+const val FUENTE_VIGILADOS = "vigilados"
+
 data class WalletUiState(
     val address: String? = null,
     val isLoading: Boolean = false,
@@ -132,7 +135,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // pantalla, qué no se va a poder mirar y por qué.
             val salud = runCatching { api.salud() }
                 .getOrElse { Salud(llaveAnalyst = true, falta = emptyList(), atribucion = null) }
-            val (pools, atribucion) = api.lista(fuente, _salida.value.posicionUsd)
+            val posicion = _salida.value.posicionUsd
+            val (pools, atribucion) = if (fuente == FUENTE_VIGILADOS) {
+                // Los que vigilas, por dirección. Hace falta esta fuente porque
+                // un pool vigilado que deja de estar en tendencia se quedaba sin
+                // fila en ninguna parte: no se podía ni mirar ni desmarcar.
+                //
+                // Se usa lo MARCADO y no lo firmado: si marcas tres pools y
+                // vienes a esta pestaña antes de firmar, quieres ver esos tres.
+                // Lo firmado es lo que usa la revisión en segundo plano, que es
+                // otra cosa.
+                api.vigilancia(_salida.value.vigilados, posicion) to salud.atribucion
+            } else {
+                api.lista(fuente, posicion)
+            }
             _salida.update {
                 it.copy(
                     lista = pools,
@@ -206,7 +222,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _salida.update { it.copy(poolAbierto = null, lectura = null, error = null) }
     }
 
-    /** Marca o desmarca un pool para vigilar. Todavía sin firmar. */
+    /**
+     * Marca o desmarca un pool para vigilar. Todavía sin firmar.
+     *
+     * Desmarcar cambia la lista local al instante, pero la vigilancia de verdad
+     * no cambia hasta que se firma: el proxy solo guarda listas firmadas, y una
+     * app que dijera "ya no lo vigilo" sin que el servidor lo sepa estaría
+     * mintiendo. Por eso el botón de firmar vuelve a habilitarse al tocar esto.
+     */
     fun alternarVigilado(poolAddress: String) {
         _salida.update { estado ->
             val ya = estado.vigilados.contains(poolAddress)

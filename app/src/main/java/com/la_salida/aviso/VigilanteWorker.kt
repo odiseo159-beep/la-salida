@@ -45,28 +45,43 @@ class VigilanteWorker(
         }
 
         val avisos = mutableListOf<Avisos.Aviso>()
+        val sinAvisar = mutableListOf<Pair<String, Memoria.Visto>>()
         for (estado in estados) {
             if (estado.direccion.isEmpty()) continue
             val ahora = Memoria.aVisto(estado)
             val antes = memoria.visto(estado.direccion)
             val razon = Memoria.razonParaAvisar(antes, ahora)
-            if (razon != null) {
+            if (razon == null) {
+                // Se guarda aunque no se avise: lo que importa es que la
+                // proxima comparacion sea contra lo ultimo que se LEYO, no
+                // contra lo ultimo que se dijo. Si no, un pool que empeora de a
+                // poco avisaria una vez y despues callaria.
+                memoria.guardar(estado.direccion, ahora)
+            } else {
                 avisos += Avisos.Aviso(
                     estado = estado,
                     razon = razon,
                     nuevos = ahora.hallazgos - (antes?.hallazgos ?: emptySet()),
                 )
+                // Esto se guarda SOLO si la notificacion llega de verdad. Firmar
+                // la watchlist dispara una revision al instante, y en ese momento
+                // el permiso de notificar puede no estar concedido todavia: si
+                // guardaramos aqui, ese primer aviso —el que dice como estan hoy
+                // los pools que acabas de marcar— se perderia para siempre.
+                sinAvisar += estado.direccion to ahora
             }
-            // Se guarda siempre, incluso cuando no se avisa: lo que importa es
-            // que la proxima comparacion sea contra lo ultimo que se LEYO, no
-            // contra lo ultimo que se dijo. Si no, un pool que empeora de a poco
-            // avisaria una vez y despues callaria.
-            memoria.guardar(estado.direccion, ahora)
         }
 
-        if (avisos.isNotEmpty()) {
-            Avisos.lanzar(applicationContext, avisos, Idioma.delSistema())
+        if (avisos.isEmpty()) return Result.success()
+
+        val entregado = Avisos.lanzar(applicationContext, avisos, Idioma.delSistema())
+        if (!entregado) {
+            // Sin permiso para notificar no hay nada que reintentar ahora: lo
+            // concede la persona, no el sistema. No se guarda lo visto, asi que
+            // la proxima revision —o el boton "Revisar ahora"— vuelve a contarlo.
+            return Result.success()
         }
+        for ((direccion, visto) in sinAvisar) memoria.guardar(direccion, visto)
         return Result.success()
     }
 

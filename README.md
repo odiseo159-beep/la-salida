@@ -147,9 +147,21 @@ same attributes as `/pools/multi` — reserve, transactions, creation date — s
 yields both the list and the reading for every row.
 
 `/v1/vigilancia` reads up to 50 named pools in one call. That is what the background job
-uses. It deliberately does **not** fetch liquidity events or concentration, which are one
-call per pool each; it does not hide that either — every pool comes back with a
-`faltantes` entry whose reason is `no_en_lote`, and opening the pool does fetch them.
+uses.
+
+With a key it then spends up to 10 more calls — `EVENTOS_MAXIMOS_EN_LOTE` — on
+**liquidity events**, for pools on a covered DEX, worst level first. Those calls are one
+per pool and they are worth paying for: without them the alert could never say "liquidity
+was pulled", which is the hardest evidence the product has — it arrives with the
+transaction hash and the wallet that pulled it. CoinGecko does not publish the per-plan
+rate limit in the docs (it is on the pricing page), so the cap is conservative.
+
+Concentration stays out of the batch always, and not to save calls: `top_holders` has no
+history, so in a periodic check it can never say "it changed", which is the only thing
+that would justify waking somebody up. It is fetched when you open the pool.
+
+Nothing is hidden: every pool comes back with a `faltantes` entry saying what was not
+looked at and why — `no_en_lote`, or `dex_no_cubierto` when we know without asking.
 
 ### 2. The poller
 
@@ -193,6 +205,7 @@ Variables to set on the service:
 | `DATOS_DIR` | `/data` | the volume path (see below) |
 | `POLLER_MINUTOS` | `30` | how often to photograph; `0` turns it off |
 | `LIMITE_POR_MINUTO` | `60` | the default; the per-IP brake |
+| `EVENTOS_MAXIMOS_EN_LOTE` | `10` | how many pools per batch may fetch liquidity events; `0` turns it off |
 
 **A volume mounted at `/data` is required.** The container disk is wiped on every
 redeploy, and the photos are only useful if they accumulate: with no volume, each deploy
@@ -248,8 +261,11 @@ This is the product. An app that tells you a pool's state when you open it helps
 already suspected something; the one that tells you without being opened helps when you
 suspected nothing, which is when the money goes.
 
-Signing the watchlist is what switches it on. From then on a `CoroutineWorker` asks
-`/v1/vigilancia` every 30 minutes and raises a **local notification** — no Firebase, no
+Signing the watchlist is what switches it on; a third tab, **Watched**, shows what you
+marked even after it drops out of trending, and the detail screen has its own watch
+toggle so a pool you reached by pasting a token address can be watched too.
+
+From then on a `CoroutineWorker` asks `/v1/vigilancia` every 30 minutes and raises a **local notification** — no Firebase, no
 push server, so nobody has to register your phone anywhere. The floor Android imposes on
 periodic work is 15 minutes; 30 is asked for because at 15 the system batches the wakeups
 anyway, so asking for the minimum only spends battery without buying punctuality.
@@ -261,6 +277,10 @@ check if there is already something, the level going up, and a finding appearing
 not there before. A pool that **improves** does not notify, and neither does the same
 thing twice — a notification that arrives every half hour saying the same thing stops
 being read by the third time.
+
+If a notification cannot be delivered — on Android 13+ the permission may not be granted
+yet, and signing fires a check immediately — nothing is recorded as seen, so the next
+check reports it again instead of swallowing it.
 
 The notification says *what* happened ("liquidity was pulled"), not that something
 happened: one that says "check your pools" forces you to open the app to find out whether

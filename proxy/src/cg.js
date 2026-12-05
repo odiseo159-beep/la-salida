@@ -46,7 +46,9 @@ export const fuenteDatos = hasKey ? "coingecko" : "geckoterminal_publica";
 // La app la muestra pegada a los datos, que es donde la guia la quiere.
 export const atribucion = hasKey
   ? {
-      texto: "Powered by CoinGecko API",
+      // La cadena LITERAL de su guia, con la g minuscula incluida: la regla es
+      // seguir su guia, no corregirle la tipografia a la marca.
+      texto: "Powered by Coingecko API",
       enlace: "https://www.coingecko.com/en/api/",
       proveedor: "CoinGecko",
     }

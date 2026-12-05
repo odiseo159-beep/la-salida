@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.la_salida.FUENTE_VIGILADOS
 import com.la_salida.SalidaUiState
 import androidx.compose.ui.platform.LocalContext
 import com.la_salida.datos.Atribucion
@@ -96,7 +97,8 @@ fun PantallaSalida(
 
         when {
             estado.poolAbierto != null && estado.cargandoLectura -> Cargando()
-            estado.poolAbierto != null -> DetalleDelPool(estado, idioma, onCerrarPool)
+            estado.poolAbierto != null ->
+                DetalleDelPool(estado, idioma, onCerrarPool, onAlternarVigilado)
             estado.cargandoLista -> Cargando()
             else -> {
                 SelectorDeFuente(estado.fuente, idioma, onCambiarFuente)
@@ -104,6 +106,7 @@ fun PantallaSalida(
                     pools = estado.lista,
                     vigilados = estado.vigilados,
                     idioma = idioma,
+                    fuente = estado.fuente,
                     atribucion = estado.atribucion,
                     onAbrir = onAbrirPool,
                     onAlternarVigilado = onAlternarVigilado,
@@ -143,16 +146,24 @@ private fun ListaDePools(
     pools: List<EstadoVigilado>,
     vigilados: List<String>,
     idioma: Idioma,
+    fuente: String,
     atribucion: Atribucion?,
     onAbrir: (String) -> Unit,
     onAlternarVigilado: (String) -> Unit,
 ) {
     if (pools.isEmpty()) {
         Text(
-            if (idioma == Idioma.ES)
-                "No hay pools. ¿Está corriendo el proxy?"
-            else
-                "No pools. Is the proxy running?",
+            when {
+                // Una lista de vigilados vacía no es un fallo: es que todavía no
+                // has firmado nada. Decir "¿está corriendo el proxy?" aquí
+                // mandaría a buscar un problema que no existe.
+                fuente == FUENTE_VIGILADOS && idioma == Idioma.ES ->
+                    "No has marcado ningún pool. Marca alguno en las otras pestañas y firma la watchlist."
+                fuente == FUENTE_VIGILADOS ->
+                    "You have not marked any pool. Mark some on the other tabs and sign the watchlist."
+                idioma == Idioma.ES -> "No hay pools. ¿Está corriendo el proxy?"
+                else -> "No pools. Is the proxy running?"
+            },
             style = MaterialTheme.typography.bodyMedium,
         )
         return
@@ -245,6 +256,10 @@ private fun SelectorDeFuente(
         for ((clave, etiqueta) in listOf(
             "trending" to if (idioma == Idioma.ES) "En movimiento" else "Moving",
             "nuevos" to if (idioma == Idioma.ES) "Recién creados" else "Just created",
+            // La tercera hace falta: un pool vigilado que deja de estar en
+            // tendencia se quedaba sin fila en ninguna parte, y sin fila no se
+            // podía ni mirar ni desmarcar.
+            FUENTE_VIGILADOS to if (idioma == Idioma.ES) "Vigilados" else "Watched",
         )) {
             TextButton(onClick = { onCambiarFuente(clave) }) {
                 Text(
@@ -263,6 +278,7 @@ private fun DetalleDelPool(
     estado: SalidaUiState,
     idioma: Idioma,
     onCerrar: () -> Unit,
+    onAlternarVigilado: (String) -> Unit,
 ) {
     val lectura = estado.lectura
     Column {
@@ -297,6 +313,19 @@ private fun DetalleDelPool(
                     color = NEUTRO,
                 )
             }
+            Spacer(Modifier.weight(1f))
+            // Marcar desde aquí, y no solo desde la lista: a un pool que llegó
+            // por una dirección de token pegada a mano nunca se le vio una
+            // casilla, así que no había forma de ponerlo a vigilar.
+            Text(
+                if (idioma == Idioma.ES) "Vigilar" else "Watch",
+                style = MaterialTheme.typography.labelLarge,
+                color = NEUTRO,
+            )
+            Checkbox(
+                checked = estado.vigilados.contains(lectura.pool.direccion),
+                onCheckedChange = { onAlternarVigilado(lectura.pool.direccion) },
+            )
         }
 
         Spacer(Modifier.height(12.dp))

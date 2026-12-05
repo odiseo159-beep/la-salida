@@ -108,9 +108,22 @@ atributos que `/pools/multi`, así que de esa misma respuesta sale la lista y la
 cada fila.
 
 `/v1/vigilancia` lee hasta 50 pools nombrados en una llamada; es lo que usa el trabajo en
-segundo plano. A propósito **no** pide los eventos de liquidez ni la concentración, que
-son una llamada por pool cada uno, y tampoco lo esconde: cada pool vuelve con un
-`faltantes` cuya razón es `no_en_lote`, y al abrir el pool sí se piden.
+segundo plano.
+
+Con llave gasta además hasta 10 llamadas más —`EVENTOS_MAXIMOS_EN_LOTE`— en los **eventos
+de liquidez**, para los pools de un DEX cubierto y empezando por los de peor nivel. Son
+una llamada por pool y vale la pena pagarlas: sin ellas la alerta nunca podría decir
+"retiraron liquidez", que es la evidencia más dura que tiene el producto —viene con el
+hash de la transacción y con la billetera que retiró—. CoinGecko no publica en la
+documentación el límite por plan (está en su página de precios), así que el tope es
+conservador.
+
+La concentración se queda fuera del lote siempre, y no por ahorrar llamadas: `top_holders`
+no tiene historia, así que en una revisión periódica no puede decir "cambió", que es lo
+único que justificaría despertar a alguien. Se pide al abrir el pool.
+
+Nada se esconde: cada pool vuelve con un `faltantes` que dice qué no se miró y por qué
+—`no_en_lote`, o `dex_no_cubierto` cuando lo sabemos sin preguntar—.
 
 Pruébalo:
 
@@ -156,6 +169,7 @@ Variables a poner en el servicio:
 | `DATOS_DIR` | `/data` | la ruta del volumen (ver abajo) |
 | `POLLER_MINUTOS` | `30` | cada cuánto toma fotos; `0` lo apaga |
 | `LIMITE_POR_MINUTO` | `60` | por defecto; es el freno por IP |
+| `EVENTOS_MAXIMOS_EN_LOTE` | `10` | cuántos pools del lote pueden pedir sus eventos de liquidez; `0` lo apaga |
 
 **Hace falta un volumen montado en `/data`.** El disco del contenedor se borra en cada
 redespliegue, y las fotos solo sirven si se acumulan: sin volumen, cada despliegue
@@ -217,8 +231,12 @@ Esto es el producto. Una app que te dice el estado de un pool cuando la abres te
 ya sospechabas; la que te avisa sin que la abras te sirve cuando no sospechabas nada, que
 es cuando se pierde el dinero.
 
-Firmar la watchlist es lo que la enciende. A partir de ahí un `CoroutineWorker` le pregunta
-a `/v1/vigilancia` cada 30 minutos y lanza una **notificación local** —sin Firebase y sin
+Firmar la watchlist es lo que la enciende. Una tercera pestaña, **Vigilados**, muestra lo
+que marcaste aunque deje de estar en tendencia, y la pantalla de detalle tiene su propia
+casilla, así que un pool al que llegaste pegando una dirección de token también se puede
+vigilar.
+
+A partir de ahí un `CoroutineWorker` le pregunta a `/v1/vigilancia` cada 30 minutos y lanza una **notificación local** —sin Firebase y sin
 servidor de push, así que nadie tiene que registrar tu teléfono en ninguna parte—. El piso
 que Android impone al trabajo periódico es de 15 minutos; se piden 30 porque con 15 el
 sistema agrupa los despertares igual, así que pedir el mínimo solo gasta batería sin ganar
@@ -230,6 +248,10 @@ quién vigila qué. Tres casos avisan, y solo tres: la primera revisión si ya h
 suba de nivel, y que aparezca un hallazgo que no estaba. Un pool que **mejora** no avisa,
 y lo mismo repetido tampoco: una notificación que llega cada media hora diciendo lo mismo
 se deja de leer a la tercera vez.
+
+Si una notificación no se puede entregar —en Android 13 o más el permiso puede no estar
+concedido todavía, y firmar dispara una revisión al instante— no se da nada por visto, así
+que la revisión siguiente lo vuelve a contar en vez de tragárselo.
 
 La notificación dice *qué* pasó ("retiraron liquidez"), no que algo pasó: una que dice
 "revisa tus pools" obliga a abrir la app para saber si valía la pena. Al tocarla se abre

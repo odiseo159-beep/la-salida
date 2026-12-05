@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
@@ -27,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.core.content.ContextCompat
 import com.la_salida.aviso.Avisos
 import com.la_salida.ui.Idioma
@@ -42,6 +42,11 @@ class MainActivity : ComponentActivity() {
     private val pedirNotificaciones =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* la pantalla lo refleja */ }
 
+    // El mismo ViewModel que usa Compose: viewModel() dentro de setContent y
+    // viewModels() aqui resuelven al mismo ViewModelStore, el de la Activity.
+    // Hace falta tenerlo aqui para que onNewIntent pueda abrir el pool.
+    private val viewModel: MainViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -54,23 +59,11 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             LaSalidaTheme {
-                val viewModel: MainViewModel = viewModel()
                 val billetera by viewModel.uiState.collectAsStateWithLifecycle()
                 val salida by viewModel.salida.collectAsStateWithLifecycle()
                 val idioma = remember { Idioma.delSistema() }
 
-                // Al arrancar: lo que ya se vigilaba en este telefono, y el
-                // pool que venga de una notificacion tocada. Lo segundo es lo
-                // que hace que el aviso sirva: tocarlo y estar ya mirando el
-                // pool del que te aviso.
-                LaunchedEffect(Unit) {
-                    viewModel.cargarVigiladosLocales()
-                    intent?.getStringExtra(Avisos.EXTRA_POOL)?.let { pool ->
-                        viewModel.abrirPool(pool)
-                        // Se quita para que girar la pantalla no lo reabra.
-                        intent.removeExtra(Avisos.EXTRA_POOL)
-                    }
-                }
+                LaunchedEffect(Unit) { viewModel.cargarVigiladosLocales() }
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Column(Modifier.padding(innerPadding)) {
@@ -103,6 +96,36 @@ class MainActivity : ComponentActivity() {
                 SeekerConnectDialogs(viewModel.dialogs)
             }
         }
+    }
+
+    /**
+     * Cuando la notificacion se toca con la app YA abierta.
+     *
+     * La notificacion trae CLEAR_TOP y SINGLE_TOP, asi que una Activity que ya
+     * esta viva no se crea de nuevo: el intent llega por aqui. Sin esto, tocar
+     * el aviso con la app abierta no hacia nada —justo el camino de la demo:
+     * "Revisar ahora", llega el aviso, se toca—.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // setIntent para que lo que lea getIntent de aqui en adelante sea este.
+        setIntent(intent)
+        abrirPoolDeLaNotificacion(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // El arranque en frio: el pool viene en el intent con el que nacio la
+        // Activity. Se hace aqui y no en el LaunchedEffect para que los dos
+        // caminos —frio y caliente— pasen por el mismo codigo.
+        abrirPoolDeLaNotificacion(intent)
+    }
+
+    private fun abrirPoolDeLaNotificacion(intent: Intent?) {
+        val pool = intent?.getStringExtra(Avisos.EXTRA_POOL) ?: return
+        // Se quita para que girar la pantalla, o volver a la app, no lo reabra.
+        intent.removeExtra(Avisos.EXTRA_POOL)
+        viewModel.abrirPool(pool)
     }
 
     /**

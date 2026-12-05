@@ -21,10 +21,30 @@
 // quién vigila qué, y para avisar no hace falta.
 
 import * as cg from "./cg.js";
-import { lecturaDeSalida } from "./exit.js";
+import { DEX_CON_EVENTOS, lecturaDeSalida } from "./exit.js";
 
 /** Lo que el lote no mira, por pool. Dicho, no escondido. */
 const FALTAN_EN_LOTE = { unavailable: "no_en_lote" };
+
+/** Lo que ya sabemos sin preguntar: ese DEX no tiene eventos de liquidez. */
+const DEX_SIN_EVENTOS = { unavailable: "dex_no_cubierto" };
+
+/**
+ * Cuantos pools del lote pueden pedir sus eventos de liquidez.
+ *
+ * Por que hay un tope. Los eventos son una llamada POR POOL: veinte pools
+ * vigilados serian veinte llamadas extra cada media hora. El limite exacto
+ * depende del plan y CoinGecko no lo publica en la documentacion —esta en su
+ * pagina de precios—, asi que el tope es conservador y configurable.
+ *
+ * Por que vale la pena pagarlas. Sin esto la alerta nunca podria decir
+ * "retiraron liquidez", que es la evidencia mas dura que tiene el producto:
+ * viene con el hash de la transaccion y con la billetera que retiro.
+ */
+const EVENTOS_MAXIMOS = Number(process.env.EVENTOS_MAXIMOS_EN_LOTE || 10);
+
+/** Orden de gravedad, para gastar las llamadas donde importan. */
+const GRAVEDAD = { alarma: 2, atencion: 1, info: 0 };
 
 /**
  * Reduce un pool ya traído a lo que la lista necesita: el nivel y QUÉ hallazgos
@@ -35,10 +55,16 @@ const FALTAN_EN_LOTE = { unavailable: "no_en_lote" };
  * persona abre el pool. Así veinte pools siguen siendo una respuesta pequeña,
  * que es lo que necesita un trabajo en segundo plano.
  */
-function breve(pool, posicionUsd) {
+function breve(pool, posicionUsd, eventos = null) {
   const lectura = lecturaDeSalida(pool, {
     posicionUsd,
-    eventos: FALTAN_EN_LOTE,
+    eventos:
+      eventos ??
+      (DEX_CON_EVENTOS.has(pool.dex ?? "") ? FALTAN_EN_LOTE : DEX_SIN_EVENTOS),
+    // La concentracion se queda fuera del lote siempre. No es por ahorrar
+    // llamadas: es que no tiene historia —top_holders solo da el valor de hoy—
+    // asi que en una revision periodica no puede decir "cambio", que es lo
+    // unico que justificaria despertar a alguien. Se mira al abrir el pool.
     holders: FALTAN_EN_LOTE,
   });
   return {
@@ -77,7 +103,53 @@ export async function vigilar(red, pools, { posicionUsd = null } = {}) {
     return breve(pool, posicionUsd);
   });
 
-  return { pools: lecturas, medidoEn: new Date().toISOString() };
+  return {
+    pools: await conEventos(red, lecturas, porDireccion, posicionUsd),
+    medidoEn: new Date().toISOString(),
+  };
+}
+
+/**
+ * Vuelve a leer, con sus eventos de liquidez, los pools que mas lo merecen.
+ *
+ * Dos pasadas y no una porque para elegir hay que saber el nivel, y para saber
+ * el nivel hay que leer. La segunda pasada no vuelve a pedir el pool: reusa el
+ * que ya se trajo y solo anade los eventos.
+ *
+ * Sin llave no hace nada: los eventos son de plan Analyst, y el faltante que ya
+ * trae cada pool lo dice.
+ */
+async function conEventos(red, lecturas, porDireccion, posicionUsd) {
+  if (!cg.hasKey || EVENTOS_MAXIMOS <= 0) return lecturas;
+
+  const elegidos = lecturas
+    .filter((l) => {
+      const pool = porDireccion.get(l.pool?.address);
+      return pool && DEX_CON_EVENTOS.has(pool.dex ?? "");
+    })
+    // Los que ya estan gritando primero: si vigilas veinte pools y tres estan
+    // en alarma, es en esos tres donde "retiraron liquidez" cambia tu decision.
+    .sort((a, b) => (GRAVEDAD[b.nivel] ?? 0) - (GRAVEDAD[a.nivel] ?? 0))
+    .slice(0, EVENTOS_MAXIMOS);
+
+  if (!elegidos.length) return lecturas;
+
+  const desde = Date.now() - 24 * 3600 * 1000;
+  const nuevas = new Map();
+  await Promise.all(
+    elegidos.map(async (l) => {
+      const direccion = l.pool.address;
+      try {
+        const eventos = await cg.liquidityEvents(red, direccion, { desde });
+        nuevas.set(direccion, breve(porDireccion.get(direccion), posicionUsd, eventos));
+      } catch {
+        // Que falle un pool no debe tumbar la revision de los otros: se queda
+        // con la lectura sin eventos, que ya dice que no los pudo mirar.
+      }
+    }),
+  );
+
+  return lecturas.map((l) => nuevas.get(l.pool?.address) ?? l);
 }
 
 /** De dónde puede salir la lista de entrada. */
@@ -102,9 +174,11 @@ export async function listaDeHoy(red, { fuente = "trending", posicionUsd = null 
       ? await cg.newPools(red)
       : await cg.trendingPools(red, { duration: "6h" });
 
+  const porDireccion = new Map(pools.map((p) => [p.poolAddress, p]));
+  const lecturas = pools.map((p) => breve(p, posicionUsd));
   return {
     fuente,
-    pools: pools.map((p) => breve(p, posicionUsd)),
+    pools: await conEventos(red, lecturas, porDireccion, posicionUsd),
     medidoEn: new Date().toISOString(),
   };
 }
