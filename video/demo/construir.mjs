@@ -55,7 +55,9 @@ const TEXTO = {
     const salto = c - l >= 0.1;
     return {
       titular: salto ? `Sellers went from ${pct(l)} to ${pct(c)} over ${v}.`
-        : h.level === "info" ? `Sellers and buyers are even: ${pct(c)} selling.`
+        : h.level === "info" ? (c < 0.45
+          ? `Buyers outnumber sellers: ${pct(c)} selling.`
+          : `Sellers and buyers are even: ${pct(c)} selling.`)
         : `${pct(c)} of those moving are selling.`,
       detalle: `Over ${v}: ${miles(vc)} unique sellers against ${miles(cc)} buyers.`,
     };

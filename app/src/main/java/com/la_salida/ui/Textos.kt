@@ -143,18 +143,20 @@ object Textos {
     }
 
     /** Lo que el proxy no pudo mirar. Se dice, no se esconde. */
-    /**
-     * La edad de un punto de la serie, corta, para que quepa al lado de la
-     * barra. "ahora" para el presente: el último punto es el pool en vivo, no
-     * una foto, y eso hay que poder verlo.
-     */
     /** El mismo formato de dólares que las frases, para las etiquetas. */
     fun usdPublico(v: Double?): String = usd(v)
 
+    /**
+     * La edad de un punto de la serie, corta, para que quepa al lado de la
+     * barra. "ahora" es SOLO el pool en vivo, que llega con edad cero exacta.
+     * Una foto de hace segundos no es el presente: con un margen de 6 minutos,
+     * una historia recién empezada enseñaba dos barras llamadas "ahora".
+     */
     fun hacePequeno(horas: Double, i: Idioma): String {
         val es = i == Idioma.ES
         return when {
-            horas < 0.1 -> if (es) "ahora" else "now"
+            horas <= 0.0 -> if (es) "ahora" else "now"
+            horas * 60 < 1 -> "<1 min"
             horas < 1 -> "${Math.round(horas * 60)} min"
             horas < 48 -> "${Math.round(horas)} h"
             else -> "${Math.round(horas / 24)} d"
@@ -541,6 +543,14 @@ object Textos {
         else -> clave
     }
 
+    /**
+     * Debajo de esto mandan los compradores y la frase no puede decir "parejos".
+     * Es el espejo del umbral de atencion (55 % vendiendo). Nivel INFO solo
+     * significa que no hay alerta: con 3 vendedores y 59 compradores la app
+     * afirmaba que estaban parejos.
+     */
+    private const val MINIMO_PAREJO = 0.45
+
     private fun presionDeVenta(h: Hallazgo, i: Idioma): TextoHallazgo {
         val corto = h.dbl("shareCorto") ?: 0.0
         val largo = h.dbl("shareLargo") ?: 0.0
@@ -551,6 +561,8 @@ object Textos {
         return if (i == Idioma.ES) TextoHallazgo(
             when {
                 salto -> "Los vendedores pasaron de ${pct(largo)} a ${pct(corto)} en ${ventanaCorta}."
+                h.nivel == Nivel.INFO && corto < MINIMO_PAREJO ->
+                    "Hay más compradores que vendedores: ${pct(corto)} vendiendo."
                 h.nivel == Nivel.INFO -> "Vendedores y compradores parejos: ${pct(corto)} vendiendo."
                 else -> "${pct(corto)} de los que se mueven están vendiendo."
             },
@@ -558,6 +570,8 @@ object Textos {
         ) else TextoHallazgo(
             when {
                 salto -> "Sellers went from ${pct(largo)} to ${pct(corto)} over ${ventanaCorta}."
+                h.nivel == Nivel.INFO && corto < MINIMO_PAREJO ->
+                    "Buyers outnumber sellers: ${pct(corto)} selling."
                 h.nivel == Nivel.INFO -> "Sellers and buyers are even: ${pct(corto)} selling."
                 else -> "${pct(corto)} of those moving are selling."
             },

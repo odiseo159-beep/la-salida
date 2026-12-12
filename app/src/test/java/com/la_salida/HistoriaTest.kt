@@ -201,6 +201,9 @@ class HistoriaTest {
 
         assertEquals("ahora", Textos.hacePequeno(0.0, Idioma.ES))
         assertEquals("now", Textos.hacePequeno(0.0, Idioma.EN))
+        // Una foto reciente no es el presente: solo el pool en vivo dice "now".
+        assertEquals("<1 min", Textos.hacePequeno(0.005, Idioma.EN))
+        assertEquals("5 min", Textos.hacePequeno(0.09, Idioma.EN))
         assertEquals("40 min", Textos.hacePequeno(0.67, Idioma.EN))
         assertEquals("30 h", Textos.hacePequeno(29.8, Idioma.EN))
         assertEquals("4 d", Textos.hacePequeno(97.2, Idioma.EN))

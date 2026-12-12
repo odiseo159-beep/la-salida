@@ -255,14 +255,17 @@ From the CLI:
 railway volume add -m /data
 ```
 
-From the dashboard: on the service, **+ → Volume**, mount path `/data`.
+From the dashboard: right-click the project canvas (or `Ctrl/⌘ K`) → **Volume**, pick the
+service, mount path `/data`.
 
 The container disk is wiped on every
 redeploy, and the photos are only useful if they accumulate: with no volume, each deploy
 restarts history from zero. If the volume is empty the server copies the seed from the
 repo on boot, so the pools stay the same ones as in the repo rather than a fresh set.
 
-`railway.json` already carries the start command and the health check on `/health`.
+`railway.json` carries the start command and the health check on `/health`, but Railway has
+deprecated that file and new services cannot opt in. On those, set **Settings → Deploy →
+Healthcheck Path** to `/health` by hand; the start command comes from `npm start`.
 
 The proxy is public, so it has a **60 requests per minute per IP limit** — it is the thing
 holding the key — and `/health` is exempt so the host's health check never gets throttled.
@@ -407,7 +410,7 @@ the kind that do not write themselves: that the list does not come back all at o
 that no `fuente` string carries Spanish prose, and that a 404 and a 400 each come back with
 an error id — the path only taken once something has already gone wrong.
 
-**The JVM tests** (45 of them) cover the decision to notify and the text the screen shows, including the history's sentences and the one case the key contracts cannot see: a boolean or a key that arrives as text.
+**The JVM tests** (48 of them) cover the decision to notify and the text the screen shows, including the history's sentences and the one case the key contracts cannot see: a boolean or a key that arrives as text.
 Five check that the alert **does not** notify. Eight cover what a person sees when something
 fails: that every error id has a sentence in both languages, that the English one carries no
 Spanish, that no sentence is identical in the two languages, and that an id nobody wrote is

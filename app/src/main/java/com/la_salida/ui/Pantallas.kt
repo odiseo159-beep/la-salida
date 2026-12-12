@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
@@ -38,11 +39,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.la_salida.FUENTE_VIGILADOS
 import com.la_salida.SalidaUiState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import com.la_salida.datos.Atribucion
 import com.la_salida.datos.Hallazgo
 import com.la_salida.datos.Historia
@@ -73,9 +76,17 @@ fun PantallaSalida(
     onCambiarFuente: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Abrir una lectura suelta el foco, y con el se va el teclado. Sin esto se
+    // quedaba abierto tapando media respuesta, y "atras" cerraba el detalle
+    // dejando el teclado puesto. Aqui y no en cada campo: tambien pasa al
+    // escribir el monto y tocar un pool de la lista.
+    val foco = LocalFocusManager.current
+    val abrirPool: (String) -> Unit = { foco.clearFocus(); onAbrirPool(it) }
+    val abrirToken: (String) -> Unit = { foco.clearFocus(); onAbrirToken(it) }
+
     Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         CampoPosicion(estado.posicionUsd, idioma, onCambiarPosicion)
-        CampoToken(idioma, onAbrirToken)
+        CampoToken(idioma, abrirToken)
 
         estado.error?.let {
             Spacer(Modifier.height(8.dp))
@@ -126,7 +137,7 @@ fun PantallaSalida(
                     idioma = idioma,
                     fuente = estado.fuente,
                     atribucion = estado.atribucion,
-                    onAbrir = onAbrirPool,
+                    onAbrir = abrirPool,
                     onAlternarVigilado = onAlternarVigilado,
                 )
             }
@@ -252,6 +263,9 @@ private fun CampoToken(idioma: Idioma, onAbrirToken: (String) -> Unit) {
             )
         },
         singleLine = true,
+        // La tecla de accion del teclado hace lo mismo que el boton.
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+        keyboardActions = KeyboardActions(onGo = { if (texto.isNotBlank()) onAbrirToken(texto) }),
         trailingIcon = {
             if (texto.isNotBlank()) {
                 TextButton(onClick = { onAbrirToken(texto) }) {

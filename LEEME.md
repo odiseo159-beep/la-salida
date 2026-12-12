@@ -211,14 +211,17 @@ Desde la CLI:
 railway volume add -m /data
 ```
 
-Desde el panel: en el servicio, **+ → Volume**, ruta de montaje `/data`.
+Desde el panel: clic derecho en el lienzo del proyecto (o `Ctrl/⌘ K`) → **Volume**, elegir
+el servicio, ruta de montaje `/data`.
 
 El disco del contenedor se borra en cada
 redespliegue, y las fotos solo sirven si se acumulan: sin volumen, cada despliegue
 arranca la historia de cero. Si el volumen está vacío, el servidor copia la semilla del
 repo al arrancar, así que los pools siguen siendo los mismos del repo y no unos nuevos.
 
-`railway.json` ya trae el comando de arranque y el chequeo de salud en `/health`.
+`railway.json` trae el comando de arranque y el chequeo de salud en `/health`, pero Railway
+lo dio por obsoleto y los servicios nuevos ya no pueden usarlo. En esos, poner a mano
+**Settings → Deploy → Healthcheck Path** en `/health`; el arranque sale de `npm start`.
 
 El proxy queda público, así que tiene un **límite de 60 peticiones por minuto por IP**
 —es el que carga la llave— y `/health` queda fuera de ese límite para que el chequeo del
@@ -377,7 +380,7 @@ nivel, que ninguna cadena de `fuente` traiga prosa en castellano, y que un 404 y
 vuelvan cada uno con su id de error —el camino que solo se recorre cuando algo ya salió
 mal—.
 
-**Las pruebas JVM** (45) cubren la decisión de avisar y el texto que sale en pantalla, incluidas las frases de la historia y el único caso que los contratos de claves no pueden ver: un booleano o una clave que llega como texto.
+**Las pruebas JVM** (48) cubren la decisión de avisar y el texto que sale en pantalla, incluidas las frases de la historia y el único caso que los contratos de claves no pueden ver: un booleano o una clave que llega como texto.
 Cinco comprueban que **no** avisa. Ocho cubren lo que se ve cuando algo falla: que cada id
 de error tenga frase en los dos idiomas, que la inglesa no traiga castellano, que ninguna
 frase sea idéntica en los dos idiomas, y que un id que nadie escribió se enseñe tal cual en

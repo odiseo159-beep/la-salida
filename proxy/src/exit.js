@@ -10,6 +10,10 @@
 // español como comodidad para leer la respuesta con curl y para el README; la
 // app NO los usa.
 
+// Debajo de esto mandan los compradores: el espejo de vendedores.atencion. No va
+// en UMBRALES porque no decide ningún nivel, solo las palabras.
+const MINIMO_PAREJO = 0.45;
+
 export const UMBRALES = {
   // Tu salida como porcentaje de la reserva total del pool.
   salidaVsPool: { alarma: 0.10, atencion: 0.02 },
@@ -384,10 +388,15 @@ export function lecturaDeSalida(pool, opciones = {}) {
       id: "presion_de_venta",
       level,
       titular:
+        // "info" solo dice que no hay alerta, no que esten parejos: con 3
+        // vendedores y 59 compradores esto afirmaba "are even: 4.8%". Parejo es
+        // la franja simetrica a la de atencion, de 45 a 55 %.
         level === "info"
-          ? `Sellers and buyers are even: ${pct(corto)} selling.`
+          ? corto < MINIMO_PAREJO
+            ? `Buyers outnumber sellers: ${pct(corto)} selling.`
+            : `Sellers and buyers are even: ${pct(corto)} selling.`
           : salto >= u.saltoMinimo
-            ? `Sellers went from ${pct(largo)} to ${pct(corto)} in the last few minutes.`
+            ? `Sellers went from ${pct(largo)} to ${pct(corto)} over ${nombreCorto}.`
             : `${pct(corto)} of those moving are selling.`,
       detalle: `Over ${nombreCorto}: ${miles(datosCorto.sellers)} unique sellers against ${miles(datosCorto.buyers)} buyers. Over ${nombreLargo}: ${miles(datosLargo.sellers)} against ${miles(datosLargo.buyers)}.`,
       valor: corto,
