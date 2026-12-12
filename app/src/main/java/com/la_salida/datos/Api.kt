@@ -157,6 +157,7 @@ class Api(private val base: String = BuildConfig.PROXY_URL) {
             EstadoVigilado(
                 direccion = p?.optString("address") ?: "",
                 nombre = p?.optStringOrNull("name"),
+                reservaUsd = p?.optDoubleOrNull("reserveUsd"),
                 nivel = Nivel.de(e.optStringOrNull("nivel")),
                 hallazgos = (0 until hs.length()).map { k ->
                     val h = hs.getJSONObject(k)
@@ -311,6 +312,7 @@ class Api(private val base: String = BuildConfig.PROXY_URL) {
             valor = o.optDoubleOrNull("valor"),
             fuente = aFuente(o.optJSONObject("fuente")),
             datos = datos?.let { d -> d.keys().asSequence().associateWith { d.get(it) } } ?: emptyMap(),
+            escala = aEscala(o.optJSONObject("umbral")),
             evidencia = ev?.let {
                 Evidencia(
                     txHash = it.optString("txHash"),
@@ -320,6 +322,16 @@ class Api(private val base: String = BuildConfig.PROXY_URL) {
                 )
             },
         )
+    }
+
+    /**
+     * Los umbrales, solo si vienen los dos y en orden. Sin eso no hay escala que
+     * dibujar: la edad manda solo `atencion`, y el apagon manda otras claves.
+     */
+    private fun aEscala(o: JSONObject?): Escala? {
+        val atencion = o?.optDoubleOrNull("atencion") ?: return null
+        val alarma = o.optDoubleOrNull("alarma") ?: return null
+        return if (atencion > 0 && alarma > atencion) Escala(atencion, alarma) else null
     }
 
     private fun aFuente(o: JSONObject?): Fuente? {

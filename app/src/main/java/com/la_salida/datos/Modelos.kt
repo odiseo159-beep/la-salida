@@ -40,7 +40,19 @@ data class Hallazgo(
     val fuente: Fuente?,
     val datos: Map<String, Any?>,
     val evidencia: Evidencia?,
+    /** Desde donde este numero es atencion y desde donde alarma, si tiene escala. */
+    val escala: Escala? = null,
 )
+
+/**
+ * Los dos umbrales con los que el proxy juzgo un hallazgo.
+ *
+ * Los manda el proxy y la app no los repite: un umbral escrito en dos sitios es
+ * como la pantalla empieza a dibujar la alarma en un lugar distinto del que la
+ * dispara. No todos los hallazgos tienen escala —la edad va al reves, y que un
+ * pool se apague depende de dos numeros a la vez—: esos llegan sin ella.
+ */
+data class Escala(val atencion: Double, val alarma: Double)
 
 /**
  * De donde salio un numero: el endpoint y los campos exactos, con los nombres
@@ -170,6 +182,8 @@ data class EstadoVigilado(
     val nivel: Nivel,
     val hallazgos: List<HallazgoBreve>,
     val faltantes: List<Faltante>,
+    /** Para decir en la fila que parte del pool es tu salida. */
+    val reservaUsd: Double? = null,
 )
 
 data class HallazgoBreve(val id: String, val nivel: Nivel)

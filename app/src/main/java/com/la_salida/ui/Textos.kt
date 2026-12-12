@@ -38,8 +38,84 @@ data class TextoHistoria(val titulo: String, val frases: List<String>)
 
 object Textos {
 
-    fun titulo(idioma: Idioma): String =
-        if (idioma == Idioma.ES) "¿Puedo salir?" else "Can I get out?"
+    /**
+     * La pregunta, partida alrededor del monto: "¿Puedo salir con / $1,000 / ?".
+     * El monto se edita ahi mismo, dentro de la frase.
+     */
+    fun pregunta(idioma: Idioma): String =
+        if (idioma == Idioma.ES) "¿Puedo salir con" else "Can I get out with"
+
+    /** "1000" -> "1,000". Solo digitos. */
+    fun agrupar(digitos: String): String =
+        digitos.reversed().chunked(3).joinToString(",").reversed()
+
+    /** Tu monto, entero y con comas: es el que escribiste, no una medicion. */
+    fun montoTuyo(usd: Double): String = "$" + agrupar(Math.round(usd).toString())
+
+    /** El pie de la puerta: de quien es esa parte del pool. Pasado el 100 % ya no es una parte. */
+    fun esTuMonto(usd: Double, parte: Double, i: Idioma): String {
+        val mio = if (i == Idioma.ES) "son tus ${montoTuyo(usd)}" else "is your ${montoTuyo(usd)}"
+        return when {
+            parte <= 1.0 -> mio
+            i == Idioma.ES -> "$mio: más que todo el pool"
+            else -> "$mio: more than the whole pool"
+        }
+    }
+
+    /**
+     * La frase grande del detalle: lo peor que se encontro.
+     *
+     * `salida_vs_pool` se salta si hay otro igual de grave, porque la puerta de
+     * abajo ya lo dibuja y decirlo dos veces gasta el renglon mas grande de la
+     * pantalla. Menos la edad, que se queda al final: que un pool sea nuevo
+     * explica poco al lado de que no quepas en el. Sin alertas no dice "todo bien": dice hasta donde se miro.
+     */
+    fun principal(hallazgos: List<Hallazgo>, nivel: Nivel): Hallazgo? {
+        if (nivel == Nivel.INFO) return null
+        val peores = hallazgos.filter { it.nivel == nivel }
+        return peores.firstOrNull { it.id != "salida_vs_pool" && it.id != "edad_del_pool" }
+            ?: peores.firstOrNull { it.id == "salida_vs_pool" }
+            ?: peores.firstOrNull()
+    }
+
+    fun respuesta(hallazgos: List<Hallazgo>, nivel: Nivel, i: Idioma): String {
+        val es = i == Idioma.ES
+        val h = principal(hallazgos, nivel)
+        return when {
+            h == null ->
+                if (es) "Sin señales en lo que pudimos leer." else "No signals in what we could read."
+            h.id == "salida_vs_pool" && nivel == Nivel.ALARMA ->
+                if (es) "Este pool es muy chico para tu salida." else "This pool is too small for your exit."
+            h.id == "salida_vs_pool" ->
+                if (es) "Tu salida es grande para este pool." else "Your exit is large for this pool."
+            h.id == "edad_del_pool" ->
+                if (es) "Este pool es muy nuevo." else "This pool is very new."
+            else -> de(h, i).titular
+        }
+    }
+
+    /**
+     * La cifra de un hallazgo con escala. Todos los que la tienen son una parte
+     * de algo; pasado diez veces ese algo, el numero exacto ya no informa.
+     */
+    fun cifra(valor: Double): String = if (valor >= 10) ">999%" else pct(valor)
+
+    /** Los tres tramos de una escala, con los umbrales que mando el proxy. */
+    fun tramos(id: String, atencion: Double, alarma: Double, i: Idioma): Triple<String, String, String> {
+        val es = i == Idioma.ES
+        fun entero(v: Double) = "${Math.round(v * 100)}%"
+        return Triple(
+            if (es) "menos de ${entero(atencion)}" else "under ${entero(atencion)}",
+            if (es) "atención" else "watch",
+            when {
+                // La presion de venta pide ademas que haya subido de golpe. Sin
+                // decirlo, un 65 % en "atencion" pareceria un error de dibujo.
+                id == "presion_de_venta" ->
+                    if (es) "alarma: ${entero(alarma)} y subiendo" else "alarm: ${entero(alarma)}, rising"
+                else -> if (es) "alarma desde ${entero(alarma)}" else "alarm from ${entero(alarma)}"
+            },
+        )
+    }
 
     fun nivel(nivel: Nivel, idioma: Idioma): String = when (idioma) {
         Idioma.ES -> when (nivel) {
@@ -130,7 +206,7 @@ object Textos {
         return when (id) {
             "se_apago" -> if (es) "el pool se apagó" else "the pool went quiet"
             "pool_inactivo" -> if (es) "casi nadie lo opera" else "almost nobody trades it"
-            "salida_vs_pool" -> if (es) "tu salida ya no cabe en el pool" else "your exit no longer fits the pool"
+            "salida_vs_pool" -> if (es) "tu salida es grande para este pool" else "your exit is large for this pool"
             "salida_vs_volumen" -> if (es) "tu salida pesa mucho para lo que se mueve" else "your exit is large for what trades"
             "presion_de_venta" -> if (es) "los vendedores se adelantaron" else "sellers got ahead"
             "liquidez_retirada" -> if (es) "retiraron liquidez" else "liquidity was pulled"
@@ -145,6 +221,16 @@ object Textos {
     /** Lo que el proxy no pudo mirar. Se dice, no se esconde. */
     /** El mismo formato de dólares que las frases, para las etiquetas. */
     fun usdPublico(v: Double?): String = usd(v)
+
+    /** El pie de la grafica: "7 d ago", o "now" si es el pool en vivo. */
+    fun cuando(horas: Double, i: Idioma): String {
+        val corto = hacePequeno(horas, i)
+        return when {
+            horas <= 0.0 -> corto
+            i == Idioma.ES -> "hace $corto"
+            else -> "$corto ago"
+        }
+    }
 
     /**
      * La edad de un punto de la serie, corta, para que quepa al lado de la
@@ -170,7 +256,7 @@ object Textos {
      * presentación: una reserva que bajó un 0,3 % no es una noticia, y llenar
      * la pantalla de no-noticias enseña a la gente a no leerla.
      */
-    private const val MINIMO_PARA_CONTARLO = 0.05
+    const val MINIMO_PARA_CONTARLO = 0.05
 
     /**
      * Como `pct`, pero sin decir "100 %" de algo que no se fue del todo.

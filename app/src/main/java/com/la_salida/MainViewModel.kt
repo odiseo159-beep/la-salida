@@ -27,7 +27,12 @@ import com.la_salida.aviso.VigilanteWorker
 import com.la_salida.datos.EstadoVigilado
 import com.la_salida.datos.Salud
 import com.la_salida.datos.Atribucion
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** Cuánto esperar tras la última tecla del monto antes de volver a pedir. */
+private const val ESPERA_AL_ESCRIBIR = 600L
 
 /** Largo de una firma ed25519, en bytes. */
 private const val LARGO_FIRMA = 64
@@ -105,6 +110,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             .launchIn(viewModelScope)
         viewModelScope.launch { seekerConnect.restore() }
+        // El monto de la ultima vez, antes de pedir la lista y aunque no haya
+        // nada vigilado: es lo primero que dice la pantalla, y los niveles de
+        // la lista se calculan con el.
+        _salida.update { it.copy(posicionUsd = Memoria(getApplication()).posicionUsd) }
         cargarLista()
     }
 
@@ -184,6 +193,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _salida.update { it.copy(error = Mensaje("token_corto")) }
             return@launch
         }
+        saltarRecalculo()
         _salida.update {
             it.copy(poolAbierto = limpio, cargandoLectura = true, lectura = null, error = null)
         }
@@ -210,6 +220,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun abrirPool(poolAddress: String) = viewModelScope.launch {
+        saltarRecalculo()
         _salida.update {
             it.copy(poolAbierto = poolAddress, cargandoLectura = true, lectura = null, error = null)
         }
@@ -225,6 +236,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cerrarPool() {
         _salida.update { it.copy(poolAbierto = null, lectura = null, error = null) }
+        if (listaVieja) {
+            listaVieja = false
+            cargarLista()
+        }
     }
 
     /**
@@ -321,8 +336,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // La lectura y la lista se recalculan con el nuevo tamaño: el
         // porcentaje del pool que representa tu salida depende de esto, y es
         // justo el hallazgo que más cambia de nivel.
-        val abierto = _salida.value.poolAbierto
-        if (abierto != null) abrirPool(abierto) else cargarLista()
+        //
+        // Pero al dejar de escribir, no en cada tecla: "2500" son cuatro teclas
+        // y eran cuatro listas pedidas, con la pantalla parpadeando en cada una.
+        recalculo?.cancel()
+        recalculo = viewModelScope.launch {
+            delay(ESPERA_AL_ESCRIBIR)
+            recalculo = null
+            val abierto = _salida.value.poolAbierto
+            if (abierto != null) abrirPool(abierto) else cargarLista()
+        }
+    }
+
+    private var recalculo: Job? = null
+
+    /** La lista que quedo detras del detalle se pidio con otro monto. */
+    private var listaVieja = false
+
+    /**
+     * Abrir un pool ya usa el monto nuevo, asi que el recalculo pendiente sobra:
+     * lo unico que pediria es la misma lectura otra vez. La lista si queda
+     * vieja, y se vuelve a pedir al cerrar el detalle.
+     */
+    private fun saltarRecalculo() {
+        if (recalculo == null) return
+        recalculo?.cancel()
+        recalculo = null
+        listaVieja = true
     }
 
     /**

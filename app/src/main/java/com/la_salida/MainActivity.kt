@@ -7,33 +7,36 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.viewModels
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.la_salida.aviso.Avisos
 import com.la_salida.datos.Mensaje
 import com.la_salida.ui.Idioma
@@ -85,22 +88,31 @@ class MainActivity : ComponentActivity() {
                 // tienta apretar atras.
                 BackHandler(enabled = salida.poolAbierto != null) { viewModel.cerrarPool() }
 
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    bottomBar = {
+                        // En la lista, siempre. En el detalle, solo con algo
+                        // marcado: marcar un pool y no ver donde firmarlo deja
+                        // el paso a medias.
+                        if (salida.poolAbierto == null || salida.vigilados.isNotEmpty()) {
+                            BarraDeBilletera(
+                                idioma = idioma,
+                                direccion = billetera.address,
+                                ocupado = billetera.isLoading,
+                                mensaje = billetera.message,
+                                onConnect = { viewModel.connect(this@MainActivity) },
+                                onFirmarWatchlist = {
+                                    viewModel.firmarWatchlist(this@MainActivity)
+                                },
+                                cuantosVigilados = salida.vigilados.size,
+                                firmando = salida.firmando,
+                                onRevisarAhora = viewModel::revisarAhora,
+                                onDisconnect = { viewModel.disconnect() },
+                            )
+                        }
+                    },
+                ) { innerPadding ->
                     Column(Modifier.padding(innerPadding)) {
-                        Encabezado(
-                            idioma = idioma,
-                            direccion = billetera.address,
-                            ocupado = billetera.isLoading,
-                            mensaje = billetera.message,
-                            onConnect = { viewModel.connect(this@MainActivity) },
-                            onFirmarWatchlist = {
-                                viewModel.firmarWatchlist(this@MainActivity)
-                            },
-                            cuantosVigilados = salida.vigilados.size,
-                            firmando = salida.firmando,
-                            onRevisarAhora = viewModel::revisarAhora,
-                            onDisconnect = { viewModel.disconnect() },
-                        )
                         PantallaSalida(
                             estado = salida,
                             idioma = idioma,
@@ -165,8 +177,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * La billetera, abajo y al alcance del pulgar.
+ *
+ * Arriba le quitaba el sitio a la pregunta, y solo hace falta para una cosa:
+ * firmar lo que vigilas. `SeekerConnectButton` viene de la libreria y se queda
+ * con todo el ancho que le den, que aqui es lo que se quiere.
+ */
 @Composable
-private fun Encabezado(
+private fun BarraDeBilletera(
     idioma: Idioma,
     direccion: String?,
     ocupado: Boolean,
@@ -178,48 +197,57 @@ private fun Encabezado(
     onRevisarAhora: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        // El titulo solo en su linea. SeekerConnectButton viene de la libreria
-        // y se queda con todo el ancho que le den: puesto al lado del titulo
-        // se le montaba encima y tapaba media pregunta en un telefono de 1080.
-        // Visto en el emulador; ninguna prueba lo ve.
-        Text(Textos.titulo(idioma), style = MaterialTheme.typography.headlineSmall)
-        if (direccion == null) {
-            Spacer(Modifier.height(8.dp))
-            SeekerConnectButton(onClick = onConnect, enabled = !ocupado)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (direccion != null) {
-                TextButton(onClick = onDisconnect, enabled = !ocupado) {
-                    Text("${direccion.take(4)}…${direccion.takeLast(4)}")
-                }
-                TextButton(
+    val es = idioma == Idioma.ES
+    Column(Modifier.background(MaterialTheme.colorScheme.background).navigationBarsPadding()) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            mensaje?.let {
+                Text(Textos.mensaje(it, idioma), style = MaterialTheme.typography.bodySmall)
+            }
+            when {
+                direccion == null -> SeekerConnectButton(onClick = onConnect, enabled = !ocupado)
+                // Sin pools marcados no hay nada que firmar: en vez de un botón
+                // apagado, qué hacer para encenderlo.
+                cuantosVigilados == 0 -> Text(
+                    if (es) "Abre un pool y toca «Vigilar este pool» para armar tu lista."
+                    else "Open a pool and tap “Watch this pool” to start your list.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                else -> Button(
                     onClick = onFirmarWatchlist,
-                    // Sin pools marcados no hay nada que firmar: mejor deshabilitar
-                    // el botón que mandar a la billetera un mensaje vacío.
-                    enabled = !ocupado && !firmando && cuantosVigilados > 0,
+                    enabled = !ocupado && !firmando,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Text(
-                        if (idioma == Idioma.ES) "Firmar watchlist ($cuantosVigilados)"
-                        else "Sign watchlist ($cuantosVigilados)",
-                        style = MaterialTheme.typography.labelLarge,
+                        if (es) "Firmar mi lista ($cuantosVigilados)"
+                        else "Sign my watchlist ($cuantosVigilados)",
+                        style = MaterialTheme.typography.titleMedium,
                     )
                 }
             }
-            // Visible siempre que haya algo vigilado, también sin billetera
-            // conectada: la vigilancia ya está firmada y guardada, y poder
-            // dispararla a mano es lo que hace que la alerta se pueda probar.
-            if (cuantosVigilados > 0) {
-                TextButton(onClick = onRevisarAhora) {
+            if (direccion != null || cuantosVigilados > 0) Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                if (direccion != null) TextButton(onClick = onDisconnect, enabled = !ocupado) {
                     Text(
-                        if (idioma == Idioma.ES) "Revisar ahora" else "Check now",
-                        style = MaterialTheme.typography.labelLarge,
+                        "${direccion.take(4)}…${direccion.takeLast(4)} · " +
+                            if (es) "desconectar" else "disconnect",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                // Visible siempre que haya algo vigilado, también sin billetera
+                // conectada: la vigilancia ya está firmada y guardada, y poder
+                // dispararla a mano es lo que hace que la alerta se pueda probar.
+                if (cuantosVigilados > 0) TextButton(onClick = onRevisarAhora) {
+                    Text(if (es) "Revisar ahora" else "Check now")
+                }
             }
-        }
-        mensaje?.let {
-            Text(Textos.mensaje(it, idioma), style = MaterialTheme.typography.bodySmall)
         }
     }
 }

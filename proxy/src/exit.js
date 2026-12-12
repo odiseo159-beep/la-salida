@@ -562,10 +562,17 @@ export function lecturaDeSalida(pool, opciones = {}) {
   // valores: están en unidades distintas (horas contra porcentajes) y la
   // comparación numérica hacía que "el pool tiene 218 días" le ganara a
   // "tu salida es 200% del pool".
-  const peor =
-    hallazgos
-      .filter((h) => h.level === nivel)
-      .sort((a, b) => PRIORIDAD.indexOf(a.id) - PRIORIDAD.indexOf(b.id))[0] ?? null;
+  //
+  // La lista entera sale en ese orden, el peor primero, y no solo el titular:
+  // la app elige de aquí su frase grande y la razón de cada fila. Si el orden
+  // viviera solo en `titular`, que es prosa, la app tendría que repetirlo.
+  const gravedad = { info: 0, atencion: 1, alarma: 2 };
+  hallazgos.sort(
+    (a, b) =>
+      gravedad[b.level] - gravedad[a.level] ||
+      PRIORIDAD.indexOf(a.id) - PRIORIDAD.indexOf(b.id),
+  );
+  const peor = hallazgos[0] ?? null;
 
   return {
     pool: {

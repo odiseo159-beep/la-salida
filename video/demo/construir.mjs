@@ -150,7 +150,7 @@ const NIVEL_ETIQUETA = { alarma: "ALARM", atencion: "WATCH", info: "INFO" };
 const EN_UNA_LINEA = {
   se_apago: "the pool went quiet",
   pool_inactivo: "almost nobody trades it",
-  salida_vs_pool: "your exit no longer fits the pool",
+  salida_vs_pool: "your exit is large for this pool",
   salida_vs_volumen: "your exit is large for what trades",
   presion_de_venta: "sellers got ahead",
   liquidez_retirada: "liquidity was pulled",

@@ -2,66 +2,84 @@ package com.la_salida.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
-import com.la_salida.FUENTE_VIGILADOS
-import com.la_salida.SalidaUiState
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import com.la_salida.FUENTE_VIGILADOS
+import com.la_salida.SalidaUiState
 import com.la_salida.datos.Atribucion
-import com.la_salida.datos.Hallazgo
-import com.la_salida.datos.Historia
-import com.la_salida.datos.Nivel
 import com.la_salida.datos.EstadoVigilado
+import com.la_salida.datos.Nivel
+import com.la_salida.ui.theme.Accion
+import com.la_salida.ui.theme.Alarma
+import com.la_salida.ui.theme.Atencion
+import com.la_salida.ui.theme.Borde
+import com.la_salida.ui.theme.Mono
+import com.la_salida.ui.theme.SuperficieAlta
+import com.la_salida.ui.theme.Texto
+import com.la_salida.ui.theme.TextoTenue
+
+/** El margen lateral de toda la app. */
+internal val MARGEN = 20.dp
 
 // Un color por nivel. Tres, no un degradado: el nivel es una decisión, no una
 // temperatura. Los valores viven en theme/Color.kt, con sus contrastes medidos.
-private val ROJO = com.la_salida.ui.theme.Alarma
-private val AMBAR = com.la_salida.ui.theme.Atencion
-private val NEUTRO = com.la_salida.ui.theme.Info
-
-private fun colorDe(nivel: Nivel): Color = when (nivel) {
-    Nivel.ALARMA -> ROJO
-    Nivel.ATENCION -> AMBAR
-    Nivel.INFO -> NEUTRO
+internal fun colorDe(nivel: Nivel): Color = when (nivel) {
+    Nivel.ALARMA -> Alarma
+    Nivel.ATENCION -> Atencion
+    Nivel.INFO -> TextoTenue
 }
 
 @Composable
@@ -84,435 +102,338 @@ fun PantallaSalida(
     val abrirPool: (String) -> Unit = { foco.clearFocus(); onAbrirPool(it) }
     val abrirToken: (String) -> Unit = { foco.clearFocus(); onAbrirToken(it) }
 
-    Column(modifier = modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        CampoPosicion(estado.posicionUsd, idioma, onCambiarPosicion)
-        CampoToken(idioma, abrirToken)
+    // Lo pegado sobrevive a entrar y salir del detalle, que reemplaza la lista.
+    var token by rememberSaveable { mutableStateOf("") }
 
-        estado.error?.let {
-            Spacer(Modifier.height(8.dp))
-            // La frase se escribe aquí con el idioma del teléfono. El estado
-            // solo trae el id: lo que el servidor diga, y en qué idioma lo
-            // diga, no llega nunca a la pantalla.
-            Text(
-                Textos.mensaje(it, idioma),
-                color = ROJO,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-
-        // Si el proxy no tiene llave Analyst, decirlo aquí y no fingir que la
-        // lectura está completa.
-        if (estado.llaveAnalyst == false && estado.sinLlaveFalta.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                if (idioma == Idioma.ES)
-                    "Sin llave Analyst: no se pueden mirar los retiros de liquidez ni la concentración."
-                else
-                    "No Analyst key: liquidity removals and concentration cannot be read.",
-                color = AMBAR,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        when {
-            estado.poolAbierto != null && estado.cargandoLectura -> Cargando()
-            estado.poolAbierto != null ->
-                DetalleDelPool(estado, idioma, onCerrarPool, onAlternarVigilado)
-            estado.cargandoLista -> Cargando()
-            else -> {
-                // Solo en la lista, no en el detalle: ahi ya se esta mirando un
-                // pool concreto y la linea estorbaria.
-                Text(
-                    Textos.queMira(idioma),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = NEUTRO,
-                )
-                Spacer(Modifier.height(8.dp))
-                SelectorDeFuente(estado.fuente, idioma, onCambiarFuente)
-                ListaDePools(
-                    pools = estado.lista,
-                    vigilados = estado.vigilados,
-                    idioma = idioma,
-                    fuente = estado.fuente,
-                    atribucion = estado.atribucion,
-                    onAbrir = abrirPool,
-                    onAlternarVigilado = onAlternarVigilado,
-                )
+    if (estado.poolAbierto != null) {
+        // Con "Enter" de un teclado fisico, soltar el foco lo pasa al primer campo
+        // de la pantalla —el monto— y el teclado se vuelve a abrir justo cuando
+        // ese campo desaparece. Por eso se cierra otra vez, ya desde el detalle.
+        val vista = LocalView.current
+        val ventana = LocalActivity.current?.window
+        LaunchedEffect(Unit) {
+            ventana?.let {
+                WindowCompat.getInsetsController(it, vista).hide(WindowInsetsCompat.Type.ime())
             }
         }
-    }
-}
-
-@Composable
-private fun CampoPosicion(
-    posicionUsd: Double,
-    idioma: Idioma,
-    onCambiar: (Double) -> Unit,
-) {
-    var texto by remember(posicionUsd) { mutableStateOf(posicionUsd.toInt().toString()) }
-    OutlinedTextField(
-        value = texto,
-        onValueChange = { nuevo ->
-            texto = nuevo.filter { it.isDigit() }.take(12)
-            texto.toDoubleOrNull()?.let { if (it > 0) onCambiar(it) }
-        },
-        label = {
-            Text(
-                if (idioma == Idioma.ES) "¿Cuánto quieres sacar? (USD)"
-                else "How much do you want out? (USD)",
-            )
-        },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
-
-@Composable
-private fun ListaDePools(
-    pools: List<EstadoVigilado>,
-    vigilados: List<String>,
-    idioma: Idioma,
-    fuente: String,
-    atribucion: Atribucion?,
-    onAbrir: (String) -> Unit,
-    onAlternarVigilado: (String) -> Unit,
-) {
-    if (pools.isEmpty()) {
-        Text(
-            when {
-                // Una lista de vigilados vacía no es un fallo: es que todavía no
-                // has firmado nada. Decir "¿está corriendo el proxy?" aquí
-                // mandaría a buscar un problema que no existe.
-                fuente == FUENTE_VIGILADOS && idioma == Idioma.ES ->
-                    "No has marcado ningún pool. Marca alguno en las otras pestañas y firma la watchlist."
-                fuente == FUENTE_VIGILADOS ->
-                    "You have not marked any pool. Mark some on the other tabs and sign the watchlist."
-                idioma == Idioma.ES -> "No hay pools. ¿Está corriendo el proxy?"
-                else -> "No pools. Is the proxy running?"
-            },
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        DetalleDelPool(estado, idioma, onCerrarPool, onAlternarVigilado, modifier)
         return
     }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(pools, key = { it.direccion }) { pool ->
-            val vigilado = vigilados.contains(pool.direccion)
-            // El hallazgo que manda, para poder decir en la fila POR QUÉ está en
-            // ese nivel. Una lista de semáforos sin motivo obliga a abrir cada
-            // pool para saber cuál mirar primero.
-            val razon = pool.hallazgos.firstOrNull { it.nivel == pool.nivel && it.nivel != Nivel.INFO }
-            Card(
-                onClick = { onAbrir(pool.direccion) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp),
-                elevation = CardDefaults.cardElevation(0.dp),
-            ) {
-                Row(
-                    Modifier.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Surface(
-                        color = colorDe(pool.nivel),
-                        shape = RoundedCornerShape(2.dp),
-                        modifier = Modifier.height(32.dp).width(4.dp),
-                    ) { Text("") }
-                    Column(Modifier.weight(1f).padding(start = 10.dp, top = 8.dp, bottom = 8.dp)) {
-                        Text(
-                            pool.nombre ?: pool.direccion.take(12),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        Text(
-                            razon?.let { Textos.enUnaLinea(it.id, idioma) }
-                                ?: Textos.nivel(pool.nivel, idioma),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (pool.nivel == Nivel.INFO) NEUTRO else colorDe(pool.nivel),
-                        )
-                    }
-                    Checkbox(
-                        checked = vigilado,
-                        onCheckedChange = { onAlternarVigilado(pool.direccion) },
-                    )
-                }
-            }
+
+    val es = idioma == Idioma.ES
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = MARGEN, end = MARGEN, top = 20.dp, bottom = 20.dp),
+    ) {
+        // La cabecera se va con el scroll: con la lista delante, lo que hace
+        // falta son filas.
+        item(key = "pregunta") { Pregunta(estado.posicionUsd, idioma, onCambiarPosicion) }
+        item(key = "token") { CampoToken(token, { token = it }, idioma, abrirToken) }
+        item(key = "queMira") {
+            Text(
+                Textos.queMira(idioma),
+                style = MaterialTheme.typography.bodySmall,
+                color = TextoTenue,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
+        estado.error?.let {
+            item(key = "error") { RenglonDeError(Textos.mensaje(it, idioma)) }
+        }
+        item(key = "fuentes") {
+            SelectorDeFuente(estado.fuente, idioma) { foco.clearFocus(); onCambiarFuente(it) }
         }
 
-        item { RenglonDeAtribucion(atribucion) }
+        if (estado.cargandoLista) {
+            item(key = "cargando") { Cargando() }
+            return@LazyColumn
+        }
+        if (estado.lista.isEmpty()) {
+            // Con un error arriba ya esta dicho por que no hay filas.
+            if (estado.error == null) item(key = "vacia") {
+                Text(
+                    when {
+                        // Una lista de vigilados vacía no es un fallo: es que
+                        // todavía no has marcado nada. Mandar a buscar un
+                        // problema que no existe sería peor que callar.
+                        estado.fuente == FUENTE_VIGILADOS ->
+                            if (es) "No vigilas ningún pool. Abre uno, toca «Vigilar este pool» y firma la lista."
+                            else "You are not watching any pool. Open one, tap “Watch this pool” and sign the list."
+                        else ->
+                            if (es) "No llegó ningún pool. Toca otra pestaña para volver a pedir."
+                            else "No pools came back. Tap another tab to ask again."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextoTenue,
+                    modifier = Modifier.padding(vertical = 24.dp),
+                )
+            }
+            return@LazyColumn
+        }
+
+        items(estado.lista, key = { it.direccion }) { pool ->
+            FilaDePool(
+                pool = pool,
+                posicionUsd = estado.posicionUsd,
+                vigilado = estado.fuente != FUENTE_VIGILADOS && pool.direccion in estado.vigilados,
+                idioma = idioma,
+                onClick = { abrirPool(pool.direccion) },
+            )
+        }
+        item(key = "pie") {
+            Column(Modifier.padding(top = 20.dp)) {
+                // Si el proxy no tiene llave Analyst, decirlo y no fingir que la
+                // lectura está completa. En gris: el ámbar es para los pools.
+                if (estado.llaveAnalyst == false && estado.sinLlaveFalta.isNotEmpty()) {
+                    Text(
+                        if (es) "Sin llave Analyst no se leen los retiros de liquidez ni la concentración."
+                        else "Without an Analyst key, liquidity removals and concentration are not read.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextoTenue,
+                    )
+                }
+                RenglonDeAtribucion(estado.atribucion)
+            }
+        }
     }
 }
 
 /**
- * Pegar una dirección de token.
+ * La pregunta de la app, con el monto editable dentro de la frase.
  *
- * Hace falta aunque haya lista: quien prueba la app llega con un token concreto
- * en la cabeza, no con ganas de mirar lo que esté en tendencia.
+ * Antes eran dos cosas: un titulo que preguntaba y un campo aparte con su
+ * rotulo. El monto es parte de la pregunta —la respuesta cambia con el—, asi que
+ * se escribe donde se lee.
  */
 @Composable
-private fun CampoToken(idioma: Idioma, onAbrirToken: (String) -> Unit) {
-    var texto by remember { mutableStateOf("") }
+private fun Pregunta(posicionUsd: Double, idioma: Idioma, onCambiar: (Double) -> Unit) {
+    var texto by rememberSaveable { mutableStateOf(Math.round(posicionUsd).toString()) }
+    var enfocado by remember { mutableStateOf(false) }
+    // El monto guardado llega despues del primer dibujo, desde la memoria del
+    // telefono. Mientras se escribe manda lo escrito.
+    LaunchedEffect(posicionUsd) {
+        if (!enfocado) texto = Math.round(posicionUsd).toString()
+    }
+    val foco = LocalFocusManager.current
+    val estilo = MaterialTheme.typography.displaySmall.copy(color = Texto)
+    val rotulo = if (idioma == Idioma.ES) "Monto a sacar, en dólares" else "Amount to take out, in dollars"
+
+    Column {
+        Text(Textos.pregunta(idioma), style = estilo)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.width(IntrinsicSize.Min)) {
+                Row(
+                    Modifier.heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("$", style = estilo)
+                    BasicTextField(
+                        value = texto,
+                        onValueChange = { nuevo ->
+                            // Nueve digitos caben en el ancho de un telefono.
+                            texto = nuevo.filter { it.isDigit() }.trimStart('0').take(9)
+                            texto.toDoubleOrNull()?.let { if (it > 0) onCambiar(it) }
+                        },
+                        textStyle = estilo,
+                        singleLine = true,
+                        cursorBrush = SolidColor(Accion),
+                        visualTransformation = ConComas,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { foco.clearFocus() }),
+                        modifier = Modifier
+                            .width(IntrinsicSize.Min)
+                            .onFocusChanged {
+                                enfocado = it.isFocused
+                                // Borrado y abandonado: vuelve el monto que sigue
+                                // en uso, no un hueco con un signo de dolar.
+                                if (!it.isFocused && texto.isEmpty()) {
+                                    texto = Math.round(posicionUsd).toString()
+                                }
+                            }
+                            .semantics { contentDescription = rotulo },
+                    )
+                }
+                // La raya es lo que dice que esto se toca.
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(if (enfocado) Accion else Borde),
+                )
+            }
+            Text("?", style = estilo, modifier = Modifier.padding(start = 2.dp))
+        }
+    }
+}
+
+/**
+ * Pegar un token. Hace falta aunque haya lista: quien prueba la app llega con un
+ * token concreto en la cabeza, no con ganas de mirar lo que esté en tendencia.
+ */
+@Composable
+private fun CampoToken(
+    texto: String,
+    onTexto: (String) -> Unit,
+    idioma: Idioma,
+    onAbrirToken: (String) -> Unit,
+) {
     OutlinedTextField(
         value = texto,
-        onValueChange = { texto = it },
-        label = {
+        onValueChange = onTexto,
+        placeholder = {
             Text(
-                if (idioma == Idioma.ES) "O pega la dirección de un token"
-                else "Or paste a token address",
+                if (idioma == Idioma.ES) "Pega la dirección de un token" else "Paste a token address",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextoTenue,
             )
         },
+        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = Mono, color = Texto),
         singleLine = true,
+        shape = RoundedCornerShape(8.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = Accion,
+            unfocusedBorderColor = Borde,
+            cursorColor = Accion,
+        ),
         // La tecla de accion del teclado hace lo mismo que el boton.
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
         keyboardActions = KeyboardActions(onGo = { if (texto.isNotBlank()) onAbrirToken(texto) }),
-        trailingIcon = {
-            if (texto.isNotBlank()) {
+        trailingIcon = if (texto.isBlank()) null else {
+            {
                 TextButton(onClick = { onAbrirToken(texto) }) {
                     Text(if (idioma == Idioma.ES) "Ver" else "Check")
                 }
             }
         },
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
     )
 }
 
-/** De dónde sale la lista: lo que se mueve hoy, o lo que acaba de nacer. */
+/** De dónde sale la lista: lo que se mueve hoy, lo que acaba de nacer, o lo tuyo. */
 @Composable
 private fun SelectorDeFuente(
     fuente: String,
     idioma: Idioma,
     onCambiarFuente: (String) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        for ((clave, etiqueta) in listOf(
-            "trending" to if (idioma == Idioma.ES) "En movimiento" else "Moving",
-            "nuevos" to if (idioma == Idioma.ES) "Recién creados" else "Just created",
-            // La tercera hace falta: un pool vigilado que deja de estar en
-            // tendencia se quedaba sin fila en ninguna parte, y sin fila no se
-            // podía ni mirar ni desmarcar.
-            FUENTE_VIGILADOS to if (idioma == Idioma.ES) "Vigilados" else "Watched",
-        )) {
-            TextButton(onClick = { onCambiarFuente(clave) }) {
-                Text(
-                    etiqueta,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (fuente == clave) FontWeight.Bold else FontWeight.Normal,
-                    color = if (fuente == clave) MaterialTheme.colorScheme.onSurface else NEUTRO,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetalleDelPool(
-    estado: SalidaUiState,
-    idioma: Idioma,
-    onCerrar: () -> Unit,
-    onAlternarVigilado: (String) -> Unit,
-) {
-    val lectura = estado.lectura
-    Column {
-        TextButton(onClick = onCerrar) {
-            Text(if (idioma == Idioma.ES) "‹ Volver" else "‹ Back")
-        }
-        if (estado.cargandoLectura || lectura == null) {
-            Cargando()
-            return@Column
-        }
-
-        Text(
-            lectura.pool.nombre ?: lectura.pool.direccion.take(12),
-            style = MaterialTheme.typography.headlineSmall,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                color = colorDe(lectura.nivel),
-                shape = RoundedCornerShape(4.dp),
-            ) {
-                Text(
-                    // Oscuro sobre el color del nivel, no blanco: los tres niveles son ahora
-                    // tonos claros (se leen sobre fondo oscuro) y blanco encima de ellos se
-                    // queda en 2,4:1. Así son 6,8:1 o mejor.
-                    Textos.nivel(lectura.nivel, idioma).uppercase(),
-                    color = com.la_salida.ui.theme.SobreAccion,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                )
-            }
-            lectura.pool.dex?.let {
-                Text(
-                    "  $it",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = NEUTRO,
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            // Marcar desde aquí, y no solo desde la lista: a un pool que llegó
-            // por una dirección de token pegada a mano nunca se le vio una
-            // casilla, así que no había forma de ponerlo a vigilar.
-            Text(
-                if (idioma == Idioma.ES) "Vigilar" else "Watch",
-                style = MaterialTheme.typography.labelLarge,
-                color = NEUTRO,
-            )
-            Checkbox(
-                checked = estado.vigilados.contains(lectura.pool.direccion),
-                onCheckedChange = { onAlternarVigilado(lectura.pool.direccion) },
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(lectura.hallazgos, key = { it.id }) { h -> FilaHallazgo(h, idioma) }
-
-            // La historia va ANTES de "lo que no se pudo mirar": es lo unico
-            // que esta app sabe y la API no, asi que no puede ir al final junto
-            // a las disculpas.
-            lectura.historia?.let { h -> item { SeccionDeHistoria(h, idioma) } }
-
-            if (lectura.faltantes.isNotEmpty()) {
-                item {
-                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                    Text(
-                        if (idioma == Idioma.ES) "Lo que no se pudo mirar"
-                        else "What could not be checked",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-                items(lectura.faltantes, key = { it.id }) { f ->
-                    // El nombre arriba y la razon debajo: dos hallazgos que
-                    // faltan por lo mismo daban dos lineas identicas.
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        Textos.nombreDeHallazgo(f.id, idioma),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text(
-                        Textos.faltante(f.id, f.razon, idioma),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = NEUTRO,
+    val es = idioma == Idioma.ES
+    Column(Modifier.padding(top = 10.dp)) {
+        Row(
+            // Con la letra del sistema grande las tres no caben a lo ancho.
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(22.dp),
+        ) {
+            for ((clave, etiqueta) in listOf(
+                "trending" to if (es) "En movimiento" else "Moving",
+                "nuevos" to if (es) "Recién creados" else "Just created",
+                // La tercera hace falta: un pool vigilado que deja de estar en
+                // tendencia se quedaba sin fila en ninguna parte, y sin fila no
+                // se podía ni mirar ni desmarcar.
+                FUENTE_VIGILADOS to if (es) "Vigilados" else "Watched",
+            )) {
+                val elegida = fuente == clave
+                Column(
+                    Modifier
+                        .width(IntrinsicSize.Max)
+                        .selectable(
+                            selected = elegida,
+                            role = Role.Tab,
+                            onClick = { onCambiarFuente(clave) },
+                        ),
+                ) {
+                    Box(Modifier.height(46.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            etiqueta,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (elegida) Texto else TextoTenue,
+                            maxLines = 1,
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(2.dp)
+                            .background(if (elegida) Accion else Color.Transparent),
                     )
                 }
             }
-
-            item { RenglonDeAtribucion(lectura.atribucion) }
         }
+        HorizontalDivider(color = SuperficieAlta)
     }
 }
 
 /**
- * La historia del pool: lo que el proxy fue anotando.
- *
- * Por que esta seccion existe y no es un adorno: la concentracion en las 10
- * mayores billeteras y la presion de venta NO tienen historia en ninguna API
- * —vienen con el valor de hoy y nada mas—. Si aqui se puede decir "la reserva
- * cayo un 99 %" es porque alguien lo anoto antes. Eso es lo unico que esta app
- * tiene y la fuente no.
- *
- * Las barras son la reserva, que es la serie que se lee de un golpe. El ultimo
- * punto no es una foto: es el pool en vivo, y por eso dice "ahora".
+ * Una fila: el nombre y por que mirarlo a la izquierda, que parte del pool es tu
+ * salida a la derecha. La cifra va siempre, tambien sin señales: es la respuesta
+ * a la pregunta de arriba, fila por fila.
  */
 @Composable
-private fun SeccionDeHistoria(h: Historia, idioma: Idioma) {
-    val t = Textos.historia(h, idioma)
-    Column {
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        Text(t.titulo, style = MaterialTheme.typography.labelLarge)
-        Spacer(Modifier.height(4.dp))
-        t.frases.forEach { frase ->
-            Text(frase, style = MaterialTheme.typography.bodySmall, color = NEUTRO)
-        }
-
-        val serie = h.puntos.mapNotNull { p -> p.reservaUsd?.let { p.haceHoras to it } }
-        // Con un punto no hay barras que comparar, y una sola barra miente:
-        // parece una tendencia.
-        if (serie.size >= 2) {
-            val tope = serie.maxOf { it.second }
-            Spacer(Modifier.height(8.dp))
-            serie.takeLast(6).forEach { (horas, valor) ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(vertical = 2.dp),
-                ) {
-                    Text(
-                        Textos.hacePequeno(horas, idioma),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = NEUTRO,
-                        modifier = Modifier.width(52.dp),
-                    )
-                    Box(Modifier.weight(1f)) {
-                        Box(
-                            Modifier
-                                // Un minimo visible: una reserva que se fue a
-                                // cero tiene que VERSE como una raya, no
-                                // desaparecer y parecer un dato que falta.
-                                .fillMaxWidth(
-                                    if (tope > 0) (valor / tope).toFloat().coerceIn(0.01f, 1f) else 0.01f
-                                )
-                                .height(10.dp)
-                                .background(com.la_salida.ui.theme.Accion, RoundedCornerShape(2.dp)),
+private fun FilaDePool(
+    pool: EstadoVigilado,
+    posicionUsd: Double,
+    vigilado: Boolean,
+    idioma: Idioma,
+    onClick: () -> Unit,
+) {
+    val es = idioma == Idioma.ES
+    // El hallazgo que manda, para poder decir en la fila POR QUÉ está en ese
+    // nivel. Una lista de semáforos sin motivo obliga a abrir cada pool para
+    // saber cuál mirar primero.
+    val razon = pool.hallazgos.firstOrNull { it.nivel == pool.nivel && it.nivel != Nivel.INFO }
+    Column(Modifier.clickable(role = Role.Button, onClick = onClick)) {
+        Row(Modifier.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 14.dp)) {
+                Text(
+                    pool.nombre ?: pool.direccion.take(12),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    buildString {
+                        append(
+                            razon?.let { Textos.enUnaLinea(it.id, idioma) }
+                                ?: Textos.nivel(pool.nivel, idioma),
                         )
-                    }
-                    Spacer(Modifier.width(8.dp))
+                        if (vigilado) append(if (es) " · vigilado" else " · watched")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colorDe(pool.nivel),
+                )
+            }
+            pool.reservaUsd?.takeIf { it > 0 }?.let { reserva ->
+                Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        Textos.usdPublico(valor),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = NEUTRO,
-                        modifier = Modifier.width(64.dp),
+                        Textos.cifra(posicionUsd / reserva),
+                        style = MaterialTheme.typography.titleLarge.copy(fontFamily = Mono),
+                        // Con el color de SU nivel, no el del pool: en una fila
+                        // en alarma por otra cosa, la cifra no es la alarma.
+                        color = pool.hallazgos.firstOrNull { it.id == "salida_vs_pool" }?.nivel
+                            ?.takeIf { it != Nivel.INFO }?.let(::colorDe) ?: Texto,
+                    )
+                    Text(
+                        "${if (es) "de" else "of"} ${Textos.usdPublico(reserva)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextoTenue,
                     )
                 }
             }
         }
+        HorizontalDivider(color = SuperficieAlta)
     }
 }
 
 @Composable
-private fun FilaHallazgo(h: Hallazgo, idioma: Idioma) {
-    val texto = Textos.de(h, idioma)
-    Column(Modifier.fillMaxWidth()) {
-        Row {
-            Surface(
-                color = colorDe(h.nivel),
-                shape = RoundedCornerShape(2.dp),
-                modifier = Modifier.height(18.dp),
-            ) { Text("  ", style = MaterialTheme.typography.labelSmall) }
-            Spacer(Modifier.height(0.dp))
-            Column(Modifier.padding(start = 8.dp)) {
-                Text(texto.titular, style = MaterialTheme.typography.bodyLarge)
-                texto.detalle?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = NEUTRO)
-                }
-                // La fuente se muestra siempre. Un número sin su origen no sirve
-                // para decidir si sales o no. Va el endpoint y los campos
-                // exactos: con eso cualquiera puede ir a comprobar la cifra.
-                h.fuente?.let { f ->
-                    Text(
-                        buildString {
-                            append(f.endpoint)
-                            if (f.campos.isNotEmpty()) {
-                                append("  ")
-                                append(f.campos.joinToString(", "))
-                            }
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = NEUTRO,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                }
-                h.evidencia?.let { ev ->
-                    Text(
-                        "tx ${ev.txHash.take(8)}…${ev.txHash.takeLast(8)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = NEUTRO,
-                    )
-                }
-            }
-        }
-    }
+internal fun RenglonDeError(texto: String) {
+    Text(
+        texto,
+        color = Alarma,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.padding(top = 14.dp),
+    )
 }
 
 /**
@@ -527,27 +448,31 @@ private fun FilaHallazgo(h: Hallazgo, idioma: Idioma) {
 fun RenglonDeAtribucion(atribucion: Atribucion?, modifier: Modifier = Modifier) {
     if (atribucion == null) return
     val contexto = LocalContext.current
-    Text(
-        atribucion.texto,
-        style = MaterialTheme.typography.labelSmall,
-        color = NEUTRO,
-        modifier = modifier
+    Box(
+        modifier
             .fillMaxWidth()
-            .padding(top = 12.dp, bottom = 4.dp)
-            .clickable {
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button) {
                 runCatching {
                     contexto.startActivity(
                         Intent(Intent.ACTION_VIEW, Uri.parse(atribucion.enlace)),
                     )
                 }
             },
-    )
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            atribucion.texto,
+            style = MaterialTheme.typography.labelMedium,
+            color = TextoTenue,
+        )
+    }
 }
 
 @Composable
-private fun Cargando() {
+internal fun Cargando() {
     Row(
-        Modifier.fillMaxWidth().padding(24.dp),
+        Modifier.fillMaxWidth().padding(vertical = 48.dp),
         horizontalArrangement = Arrangement.Center,
-    ) { CircularProgressIndicator() }
+    ) { CircularProgressIndicator(color = Accion, trackColor = SuperficieAlta) }
 }

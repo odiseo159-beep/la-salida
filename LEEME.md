@@ -23,7 +23,8 @@ No hay un puntaje de 0 a 100. Un puntaje inventado esconde de dónde viene el n�
 Lo que hay son hallazgos con nombre: cada uno trae su valor, el umbral con el que se
 comparó y el endpoint y los campos exactos de los que salió, **en datos estructurados y
 no en una frase**: la frase la escribe la app, en español o en inglés, y una fuente
-escrita en español se vería en español también para quien lee en inglés. Los umbrales están en
+escrita en español se vería en español también para quien lee en inglés. En la app, toca
+una señal para ver su endpoint y sus campos. Los umbrales están en
 [`proxy/src/exit.js`](proxy/src/exit.js) y se devuelven en `GET /health`, para que no haya
 que adivinarlos.
 
@@ -302,8 +303,8 @@ ya sospechabas; la que te avisa sin que la abras te sirve cuando no sospechabas 
 es cuando se pierde el dinero.
 
 Firmar la watchlist es lo que la enciende. Una tercera pestaña, **Vigilados**, muestra lo
-que marcaste aunque deje de estar en tendencia, y la pantalla de detalle tiene su propia
-casilla, así que un pool al que llegaste pegando una dirección de token también se puede
+que marcaste aunque deje de estar en tendencia, y el botón para vigilar está en la
+pantalla de detalle, así que un pool al que llegaste pegando una dirección de token también se puede
 vigilar.
 
 A partir de ahí un `CoroutineWorker` le pregunta a `/v1/vigilancia` cada 30 minutos y lanza una **notificación local** —sin Firebase y sin
@@ -380,7 +381,7 @@ nivel, que ninguna cadena de `fuente` traiga prosa en castellano, y que un 404 y
 vuelvan cada uno con su id de error —el camino que solo se recorre cuando algo ya salió
 mal—.
 
-**Las pruebas JVM** (48) cubren la decisión de avisar y el texto que sale en pantalla, incluidas las frases de la historia y el único caso que los contratos de claves no pueden ver: un booleano o una clave que llega como texto.
+**Las pruebas JVM** (55) cubren la decisión de avisar y el texto que sale en pantalla, incluidas las frases de la historia y el único caso que los contratos de claves no pueden ver: un booleano o una clave que llega como texto.
 Cinco comprueban que **no** avisa. Ocho cubren lo que se ve cuando algo falla: que cada id
 de error tenga frase en los dos idiomas, que la inglesa no traiga castellano, que ninguna
 frase sea idéntica en los dos idiomas, y que un id que nadie escribió se enseñe tal cual en
@@ -466,3 +467,5 @@ los datos al equivocado de los dos es justo lo que prohíbe su
 ## Licencia
 
 MIT.
+
+Archivo y JetBrains Mono, que van dentro de la app, tienen licencia SIL Open Font License 1.1.

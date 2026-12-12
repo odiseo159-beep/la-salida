@@ -49,7 +49,8 @@ still runs, minus two findings. `GET /health` tells you which mode you are in.
 
 **There is no 0–100 score.** A made-up score hides where the number came from. What there
 is instead are named findings: each one carries its value, the threshold it was compared
-against, and the exact endpoint and field it came from. The thresholds live in
+against, and the exact endpoint and field it came from — in the app, tap a signal to see
+them. The app draws each scale with the thresholds the proxy sent. They live in
 [`proxy/src/exit.js`](proxy/src/exit.js) and are returned by `GET /health`, so you never
 have to guess them.
 
@@ -339,8 +340,8 @@ already suspected something; the one that tells you without being opened helps w
 suspected nothing, which is when the money goes.
 
 Signing the watchlist is what switches it on; a third tab, **Watched**, shows what you
-marked even after it drops out of trending, and the detail screen has its own watch
-toggle so a pool you reached by pasting a token address can be watched too.
+marked even after it drops out of trending, and the toggle lives on the detail
+screen, so a pool you reached by pasting a token address can be watched too.
 
 From then on a `CoroutineWorker` asks `/v1/vigilancia` every 30 minutes and raises a **local notification** — no Firebase, no
 push server, so nobody has to register your phone anywhere. The floor Android imposes on
@@ -410,7 +411,7 @@ the kind that do not write themselves: that the list does not come back all at o
 that no `fuente` string carries Spanish prose, and that a 404 and a 400 each come back with
 an error id — the path only taken once something has already gone wrong.
 
-**The JVM tests** (48 of them) cover the decision to notify and the text the screen shows, including the history's sentences and the one case the key contracts cannot see: a boolean or a key that arrives as text.
+**The JVM tests** (55 of them) cover the decision to notify and the text the screen shows, including the history's sentences and the one case the key contracts cannot see: a boolean or a key that arrives as text.
 Five check that the alert **does not** notify. Eight cover what a person sees when something
 fails: that every error id has a sentence in both languages, that the English one carries no
 Spanish, that no sentence is identical in the two languages, and that an id nobody wrote is
@@ -490,3 +491,5 @@ and attributing data to the wrong one of the two is exactly what their
 ## Licence
 
 MIT.
+
+Archivo and JetBrains Mono, bundled in the app, are under the SIL Open Font License 1.1.

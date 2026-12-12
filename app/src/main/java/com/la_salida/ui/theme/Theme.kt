@@ -27,6 +27,20 @@ private val EsquemaOscuro = darkColorScheme(
     surface = Superficie,
     onSurface = Texto,
     surfaceVariant = SuperficieAlta,
+    // Los contenedores de Material 3. Sin nombrarlos salen del esquema por
+    // defecto, que es violeta: las tarjetas de la lista eran #36343B sobre un
+    // fondo calido, un color que no esta en esta paleta.
+    surfaceContainerLowest = Fondo,
+    surfaceContainerLow = Superficie,
+    surfaceContainer = Superficie,
+    surfaceContainerHigh = SuperficieAlta,
+    surfaceContainerHighest = SuperficieAlta,
+    surfaceBright = SuperficieAlta,
+    surfaceDim = Fondo,
+    primaryContainer = SuperficieAlta,
+    onPrimaryContainer = Texto,
+    secondaryContainer = SuperficieAlta,
+    onSecondaryContainer = Texto,
     onSurfaceVariant = TextoTenue,
     outline = Borde,
     outlineVariant = Borde,
