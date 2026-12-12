@@ -30,6 +30,7 @@ que adivinarlos.
 | Hallazgo | Qué pregunta responde | Dato |
 |---|---|---|
 | `salida_vs_pool` | ¿Cuánto del pool entero es tu salida? | `reserve_in_usd` del pool |
+| `salida_vs_volumen` | ¿Hay a quién venderle? Tu salida contra lo que el pool mueve de verdad. | `volume_usd.h24`, más `volume_usd.h6` cuando el ritmo reciente es menor y `pool_created_at` cuando el pool tiene menos de un día |
 | `se_apago` | ¿El pool murió después del pump? | operaciones de 6 h contra el ritmo de 24 h |
 | `presion_de_venta` | ¿Los que se mueven están vendiendo, y eso cambió hace poco? | compradores y vendedores **únicos** por ventana |
 | `liquidez_retirada` | ¿Alguien retiró liquidez, cuánto y quién? | `liquidity_events` del pool |
@@ -40,11 +41,31 @@ que adivinarlos.
 
 ### Lo que La Salida **no** hace
 
-- **No cotiza tu swap.** `salida_vs_pool` dice qué porcentaje del pool es tu salida.
-  Sobre pools de producto constante añade una estimación de impacto, marcada como
-  estimación. En pools de liquidez concentrada (CLMM) no estima nada y lo dice: la
-  reserva total no describe la profundidad al precio de hoy. La cifra real sale de
-  cotizar el swap.
+- **No cotiza tu swap, y ninguna de las dos cifras pretende serlo.** Profundidad y demanda
+  son dos preguntas, así que son dos hallazgos. `salida_vs_pool` mide tu salida contra la
+  reserva: si cabe. Sobre pools de producto constante añade una estimación de impacto,
+  marcada como estimación; en pools de liquidez concentrada (CLMM) no estima nada y lo
+  dice, porque la reserva total no describe la profundidad al precio de hoy.
+  `salida_vs_volumen` mide tu salida contra lo que el pool mueve de verdad en un día: si
+  hay a quién venderle. Se contradicen en las dos direcciones, y para eso son dos. En un
+  pool con $4.25M de reserva que movió $259k en el día, una salida de $50k es el 1.2 % de
+  la reserva —"cabe"— y el 19 % del día.
+  El día contra el que divide es el **menor** entre las últimas 24 horas y cuatro veces las
+  últimas 6, para que un pool apagado no se escude en el volumen de ayer; cuando usa el
+  ritmo reciente, el hallazgo lo dice en su propia frase. Por debajo de un día de vida el
+  pool no tiene día: su `volume_usd.h24` es todo lo que lleva movido, así que cuando ese es
+  el denominador la frase deja de decir "en un día" y dice "desde que abrió hace 3 horas".
+  Un pool joven cuyo ritmo reciente es menor sí se mide contra un día proyectado, y ahí el
+  titular conserva el día y lo que cambia es solo cómo se nombra la otra cifra: lo que el
+  pool lleva movido desde que abrió. En los dos casos, por debajo de un día desaparece el
+  "hay espacio": tres horas de datos no dan para tranquilizar a nadie, y `edad_del_pool`
+  está diciendo justo eso en la ficha de al lado. El cociente no cambia con la edad, y es a
+  propósito: el tope solo puede bajar el denominador, así que atarlo a la edad haría que el
+  mismo pool diera `info` a las 20 horas y `atencion` a las 25 sin un dato nuevo, y dejaría
+  a un pool parado dividiendo por un volumen que ya no existe. Las dos
+  salvedades —la nota de impacto y el `supuesto` de que eres el único vendiendo— viajan en
+  el JSON, no en la pantalla del teléfono. La cifra real sigue saliendo de cotizar el
+  swap.
 - **No ve retiros de liquidez en todos los DEX.** Los eventos de liquidez de Coingecko
   cubren, en Solana, **PumpSwap y Meteora DAMM v2**, con historia desde mayo de 2026.
   En cualquier otro DEX la app dice que no puede verlo, en vez de callarse.
@@ -156,11 +177,21 @@ ya está despierto sirviendo la API es lo más simple que no se olvida de correr
 
 #### Desplegarlo en Railway
 
+Desde la CLI, que sube lo que hay en disco:
+
 ```bash
 cd proxy
-railway init          # o conecta el repo desde el panel — directorio raíz: proxy/
+railway init
 railway up
 ```
+
+O desde el panel, que construye desde GitHub y redespliega en cada push:
+**New Project → Deploy from GitHub repo**, y en los ajustes del servicio poner
+**Root Directory** en `proxy` — sin eso la construcción empieza en la raíz del
+repo y se encuentra el proyecto de Android.
+
+No despliegan lo mismo: `railway up` manda el directorio tal como está, y la vía
+del panel construye el commit que esté en GitHub.
 
 Variables a poner en el servicio:
 
@@ -172,7 +203,17 @@ Variables a poner en el servicio:
 | `LIMITE_POR_MINUTO` | `60` | por defecto; es el freno por IP |
 | `EVENTOS_MAXIMOS_EN_LOTE` | `10` | cuántos pools del lote pueden pedir sus eventos de liquidez; `0` lo apaga |
 
-**Hace falta un volumen montado en `/data`.** El disco del contenedor se borra en cada
+**Hace falta un volumen montado en `/data`.**
+
+Desde la CLI:
+
+```bash
+railway volume add -m /data
+```
+
+Desde el panel: en el servicio, **+ → Volume**, ruta de montaje `/data`.
+
+El disco del contenedor se borra en cada
 redespliegue, y las fotos solo sirven si se acumulan: sin volumen, cada despliegue
 arranca la historia de cero. Si el volumen está vacío, el servidor copia la semilla del
 repo al arrancar, así que los pools siguen siendo los mismos del repo y no unos nuevos.
@@ -182,6 +223,27 @@ repo al arrancar, así que los pools siguen siendo los mismos del repo y no unos
 El proxy queda público, así que tiene un **límite de 60 peticiones por minuto por IP**
 —es el que carga la llave— y `/health` queda fuera de ese límite para que el chequeo del
 hosting no se bloquee.
+
+Y ahora **se ve**. `/v1/exit` trae una `historia` al lado de los hallazgos: la serie que
+anotó el poller, con el pool en vivo como último punto, y el cambio de la primera foto a
+ahora en reserva, precio, volumen de 24 h, porcentaje de vendedores y concentración en las
+10 mayores. El teléfono la dibuja debajo de los hallazgos y escribe la frase él, en su
+idioma: el proxy manda números, nunca prosa, igual que en todo lo demás.
+
+Esto es lo único de aquí que la API no puede contestar. Sobre un pool real de la semilla que
+va en el repo, con cuatro días de diferencia: la reserva de **$4,25 M a $1.996**, el precio a
+cero, los vendedores del 48 % al 72 %. Ningún endpoint te dice eso; existe porque alguien lo
+anotó.
+
+Al teléfono llegan 12 puntos como máximo, **repartidos por toda la historia** y no tomados
+de la cola: con el poller cada 30 minutos, quedarse con los últimos 12 convertiría un
+derrumbe de cuatro días en «las últimas 6 horas» y casi ningún pool tendría nada que contar.
+
+Dos límites dichos de frente. `proxy/data/fotos.jsonl` está en el **.gitignore**, así que un
+clon recién hecho no tiene historia de nada y cada pool lo dice, explicando cómo se empieza a
+tener: estar en la semilla, o estar en una watchlist firmada. Y la serie de concentración
+necesita llave Analyst: sin ella las fotos no llevan `top10Pct`, y esa fila falta en vez de
+adivinarse.
 
 ### 3. La watchlist firmada
 
@@ -195,12 +257,16 @@ en texto legible porque la billetera se lo muestra a la persona antes de firmar:
 
 ```
 La Salida
-Vigilar estos pools:
+Watch these pools:
 BX46tros75c1U3yJTWMbiMA5PhxmC2W9wwycCPaJ89oR
 CE61pBLfoeT5i2Kv498MHzhEPGwFNQ11ip3Zkkdx6Nfp
-Billetera: B9DQwxk7W5aYWxJf3QLrGr3JePFJx5LcowRYE9vBxsuk
-Fecha: 2026-12-05T01:15:06.919Z
+Wallet: B9DQwxk7W5aYWxJf3QLrGr3JePFJx5LcowRYE9vBxsuk
+Date: 2026-12-05T01:15:06.919Z
 ```
+
+El mensaje va en inglés aunque el teléfono esté en castellano: lo escribe el servidor, que
+no sabe en qué idioma está el teléfono, y el idioma tendría que viajar en la petición y
+también en la verificación para que las dos armaran la misma cadena. Hoy no lo hace.
 
 **Es a propósito el paso de firma que no mueve fondos.** Funciona con la billetera vacía,
 que es el caso de cualquiera que pruebe la app por primera vez, un juez incluido.
@@ -273,14 +339,20 @@ Así que se verifica, sin red y sin llave, con pools sintéticos armados para di
 
 ```bash
 cd proxy
-npm run verificar               # contrato de claves + firmas (sin red y sin llave)
+npm run verificar               # contratos de claves, errores e historia + firmas (sin red y sin llave)
 npm run verificar-contrato      # el proxy contra lo que lee la app (con el servidor arriba)
 cd .. && ./gradlew :app:testDebugUnitTest   # cuándo avisa la alerta, y cuándo se calla
 ```
 
 **El contrato de claves** compara las que emite cada hallazgo contra las que
 [`Textos.kt`](app/src/main/java/com/la_salida/ui/Textos.kt) lee, en los dos sentidos, con
-pools sintéticos que disparan los nueve hallazgos.
+pools sintéticos que disparan los diez hallazgos.
+
+La misma suite le pasa ventanas con campos sueltos —`buyers` sin `sellers`, solo
+`unique_traders`, o sin `transactions`—, porque la lectura misma trata esos campos como
+opcionales (`Number(x ?? 0)`) y elige la ventana aunque falte uno. Una frase que formatee
+directo ese campo revienta, y la lista arma una lectura por pool sin `try` alrededor de
+cada una: un solo throw devuelve 502 para los veinte.
 
 **La verificación de firmas** genera un par ed25519 de verdad, firma, y comprueba que el
 servidor acepta lo bueno **y rechaza lo malo**: mensaje alterado, otra billetera, firma de
@@ -288,17 +360,29 @@ otra llave, basura, dirección que no mide 32 bytes, fechas vieja y del futuro, 
 payload de MWA pegado a otro texto. 17 comprobaciones, 9 de ellas rechazos. Una
 verificación que solo se ha visto decir "sí" no sirve de nada.
 
-**La prueba de contrato** (37 comprobaciones) habla con el servidor y con la API de
+**El contrato de errores.** Cuando algo falla, el proxy manda un id y la frase la escribe
+la app: el mismo trato que los hallazgos, y por el mismo motivo —el servidor no sabe en qué
+idioma está el teléfono—. Los ids que el proxy puede devolver están declarados en
+[`proxy/src/errores.js`](proxy/src/errores.js) y se comparan, en las dos direcciones, con
+los que [`Textos.kt`](app/src/main/java/com/la_salida/ui/Textos.kt) sabe decir. Un id sin
+frase propia cae en la genérica a propósito; una frase escrita para un id que el proxy ya no
+manda es código muerto que parece cobertura, y falla.
+
+**La prueba de contrato** (39 comprobaciones) habla con el servidor y con la API de
 verdad, y comprueba que cada campo que la app parsea esté ahí. Existe porque la app parsea
 JSON a mano con `org.json`, y ahí un campo renombrado no rompe la compilación: devuelve
-null y la pantalla se queda en blanco, con el teléfono en la mano. Dos de sus
+null y la pantalla se queda en blanco, con el teléfono en la mano. Cuatro de sus
 comprobaciones son de las que no se escriben solas: que la lista no salga toda en el mismo
-nivel, y que ninguna cadena de `fuente` traiga prosa en castellano.
+nivel, que ninguna cadena de `fuente` traiga prosa en castellano, y que un 404 y un 400
+vuelvan cada uno con su id de error —el camino que solo se recorre cuando algo ya salió
+mal—.
 
-**Las pruebas de la alerta** (11 pruebas JVM) cubren la decisión de avisar. Cinco
-comprueban que **no** avisa. Una comprueba que el texto en inglés no trae castellano. Es
-la única parte de la alerta que se puede verificar sin teléfono en la mano, así que se
-verifica.
+**Las pruebas JVM** (45) cubren la decisión de avisar y el texto que sale en pantalla, incluidas las frases de la historia y el único caso que los contratos de claves no pueden ver: un booleano o una clave que llega como texto.
+Cinco comprueban que **no** avisa. Ocho cubren lo que se ve cuando algo falla: que cada id
+de error tenga frase en los dos idiomas, que la inglesa no traiga castellano, que ninguna
+frase sea idéntica en los dos idiomas, y que un id que nadie escribió se enseñe tal cual en
+vez de tragárselo. Es lo único que se puede
+verificar sin teléfono en la mano, así que se verifica.
 
 Todas devuelven código 1 si algo falla.
 

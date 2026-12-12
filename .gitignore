@@ -16,3 +16,13 @@
 .cxx
 local.properties
 keystore.properties
+
+# video/demo — lo pesado y lo generado no entra al repo.
+# El video final vive en YouTube; el repo solo necesita cómo rehacerlo.
+/.venv-tts
+/video/demo/renders
+/video/demo/snapshots
+/video/demo/narracion/audio
+/video/demo/narracion/*.wav
+/video/demo/*.log
+/video/demo/narracion/*.log

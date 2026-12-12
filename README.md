@@ -56,6 +56,7 @@ have to guess them.
 | Finding | The question it answers | Data |
 |---|---|---|
 | `salida_vs_pool` | How much of the whole pool is your exit? | `reserve_in_usd` |
+| `salida_vs_volumen` | Is there anybody to sell to? Your exit against what the pool actually trades. | `volume_usd.h24`, plus `volume_usd.h6` when the recent pace is slower and `pool_created_at` when the pool is under a day old |
 | `se_apago` | Did the pool die after the pump? | 6 h trades against the 24 h pace |
 | `presion_de_venta` | Are the people moving selling, and did that change recently? | **unique** buyers and sellers per window |
 | `liquidez_retirada` | Did somebody pull liquidity, how much, and who? | `liquidity_events` |
@@ -86,10 +87,30 @@ Latin America and the people judging it read English. It also means you can take
 
 ### What La Salida does **not** do
 
-- **It does not quote your swap.** `salida_vs_pool` tells you what share of the pool your
-  exit is. On constant-product pools it adds an impact estimate, labelled as an estimate.
-  On concentrated-liquidity pools (CLMM) it estimates nothing and says so: total reserve
-  does not describe depth at today's price. The real figure comes from quoting the swap.
+- **It does not quote your swap, and neither number pretends to be a quote.** Depth and
+  demand are two questions, so they are two findings. `salida_vs_pool` measures your exit
+  against the reserve: whether it fits. On constant-product pools it adds an impact
+  estimate, labelled as an estimate; on concentrated-liquidity pools (CLMM) it estimates
+  nothing and says so, because total reserve does not describe depth at today's price.
+  `salida_vs_volumen` measures your exit against what the pool actually trades in a day:
+  whether there is anybody to sell to. They disagree in both directions, and that is why
+  there are two. A pool holding $4.25M that traded $259k in a day makes a $50k exit 1.2%
+  of the reserve — "it fits" — and 19% of the day.
+  The day it divides by is the **lower** of the last 24 hours and four times the last 6,
+  so a pool that went quiet cannot hide behind yesterday's volume; when the recent pace is
+  the one used, the finding says so in its own sentence. Under a day old the pool has no
+  day at all — its `volume_usd.h24` is everything it has ever traded — so when that is the
+  denominator the sentence stops saying "a day" and says "since it opened 3 hours ago"
+  instead. A young pool whose recent pace is slower is still measured against a projected
+  day, so there the headline keeps the day wording and only the second figure is named as
+  what the pool has traded since it opened. Either way the reassuring "there is room" is
+  gone below a day: three hours of data is not grounds for comfort, and `edad_del_pool` is
+  saying as much in the card beside it. The ratio itself is unchanged at
+  every age, deliberately: the cap can only lower the denominator, so tying it to the
+  pool's age would make the same pool read `info` at 20 hours and `atencion` at 25 with no
+  new data, and would let a stopped pool divide by volume that is gone. Both caveats — the impact note and the `supuesto` that you are the only one
+  selling — travel in the JSON response, not on the phone screen. The real figure still
+  comes from quoting the swap.
 - **It cannot see liquidity removals on every DEX.** CoinGecko's liquidity events cover,
   on Solana, **PumpSwap and Meteora DAMM v2**, with history from May 2026. On any other
   DEX the app says it cannot see it rather than going quiet. (As it happens, all 20 trending
@@ -200,11 +221,21 @@ that is already awake serving the API is the simplest thing that does not forget
 
 #### Deploying to Railway
 
+Either from the CLI, which uploads what is on disk:
+
 ```bash
 cd proxy
-railway init          # or connect the repo from the dashboard — root directory: proxy/
+railway init
 railway up
 ```
+
+Or from the dashboard, which builds from GitHub and redeploys on every push:
+**New Project → Deploy from GitHub repo**, then in the service's settings set
+**Root Directory** to `proxy` — without it the build starts at the repo root and
+finds the Android project instead.
+
+The two differ in what gets deployed: `railway up` sends the working directory as
+it stands, the dashboard route builds the commit that is on GitHub.
 
 Variables to set on the service:
 
@@ -216,7 +247,17 @@ Variables to set on the service:
 | `LIMITE_POR_MINUTO` | `60` | the default; the per-IP brake |
 | `EVENTOS_MAXIMOS_EN_LOTE` | `10` | how many pools per batch may fetch liquidity events; `0` turns it off |
 
-**A volume mounted at `/data` is required.** The container disk is wiped on every
+**A volume mounted at `/data` is required.**
+
+From the CLI:
+
+```bash
+railway volume add -m /data
+```
+
+From the dashboard: on the service, **+ → Volume**, mount path `/data`.
+
+The container disk is wiped on every
 redeploy, and the photos are only useful if they accumulate: with no volume, each deploy
 restarts history from zero. If the volume is empty the server copies the seed from the
 repo on boot, so the pools stay the same ones as in the repo rather than a fresh set.
@@ -225,6 +266,25 @@ repo on boot, so the pools stay the same ones as in the repo rather than a fresh
 
 The proxy is public, so it has a **60 requests per minute per IP limit** — it is the thing
 holding the key — and `/health` is exempt so the host's health check never gets throttled.
+
+And now you can **see** it. `/v1/exit` carries a `historia` next to the findings: the
+series the poller wrote, with the live pool as its last point, and the first-to-now change
+for reserve, price, 24-hour volume, seller share and top-10 concentration. The phone draws
+it under the findings and writes the sentence itself, in its own language — the proxy sends
+numbers, never prose, same as everywhere else.
+
+This is the one thing in here that the API cannot answer. On a real pool from the shipped
+seed, four days apart: reserve from **$4.25M to $1,996**, price to essentially zero, sellers
+from 48% to 72%. No endpoint will tell you that; it exists because something wrote it down.
+
+At most 12 points reach the phone, **spread across the whole history** rather than taken
+from the tail: with the poller at 30 minutes, keeping the last 12 would turn a four-day
+collapse into "the last 6 hours" and most pools would have nothing to say.
+
+Two honest limits. `proxy/data/fotos.jsonl` is **gitignored**, so a fresh clone has no
+history at all and every pool says so, explaining how one starts having it — be in the seed,
+or be in a signed watchlist. And the concentration series needs an Analyst key: without one
+the photos carry no `top10Pct`, so that row is absent rather than guessed.
 
 ### 3. The signed watchlist
 
@@ -239,12 +299,17 @@ sign — whoever signs has to be able to read what they are agreeing to:
 
 ```
 La Salida
-Vigilar estos pools:
+Watch these pools:
 BX46tros75c1U3yJTWMbiMA5PhxmC2W9wwycCPaJ89oR
 CE61pBLfoeT5i2Kv498MHzhEPGwFNQ11ip3Zkkdx6Nfp
-Billetera: B9DQwxk7W5aYWxJf3QLrGr3JePFJx5LcowRYE9vBxsuk
-Fecha: 2026-12-05T01:15:06.919Z
+Wallet: B9DQwxk7W5aYWxJf3QLrGr3JePFJx5LcowRYE9vBxsuk
+Date: 2026-12-05T01:15:06.919Z
 ```
+
+The message is in English even when the phone is in Spanish: the server writes it, and the
+server does not know what language the phone is in. Making it follow the phone means sending
+the language on the request and into verification too, so that both sides build the same
+string. It does not do that today.
 
 **It is deliberately the signing step that moves no funds.** It works with an empty
 wallet, which is the case for anyone trying the app for the first time, a judge included.
@@ -302,7 +367,7 @@ if it took a different route it could work in the demo while the real alert did 
 
 ```bash
 cd proxy
-npm run verificar               # key contract + signature verification (offline, no key)
+npm run verificar               # key, error-id and history contracts, signature verification (offline, no key)
 npm run verificar-contrato      # the proxy against what the app reads (needs the server up)
 cd .. && ./gradlew :app:testDebugUnitTest   # when the alert fires, and when it stays quiet
 ```
@@ -312,7 +377,21 @@ and the app writes the sentence. That leaves a crack: if the proxy sends `netoUs
 app reads `neto`, nothing fails, a dash just shows up on screen. So the keys each finding
 emits are compared against the ones
 [`Textos.kt`](app/src/main/java/com/la_salida/ui/Textos.kt) reads, both directions, using
-synthetic pools that fire all nine findings including the Analyst-only ones.
+synthetic pools that fire all ten findings including the Analyst-only ones.
+
+The same suite feeds it ragged windows — `buyers` with no `sellers`, only `unique_traders`,
+no `transactions` at all — because the reading itself treats those fields as optional
+(`Number(x ?? 0)`) and still picks a window when one is missing. A sentence that formats
+such a field directly throws instead, and the list builds one reading per pool with no
+`try` around each, so a single throw answers 502 for all twenty.
+
+**The error contract.** When something fails, the proxy sends an id and the app writes the
+sentence — the same deal as the findings, and for the same reason: the server does not know
+what language the phone is in. Every id the proxy can return is declared in
+[`proxy/src/errores.js`](proxy/src/errores.js) and compared, both directions, against the
+ones [`Textos.kt`](app/src/main/java/com/la_salida/ui/Textos.kt) can say. An id with no
+sentence of its own falls back to a generic one on purpose; an id the app writes that the
+proxy never sends is dead code that looks like coverage, and fails the check.
 
 **Signature verification.** Generates a real ed25519 keypair, signs, and checks that the
 server accepts the good **and rejects the bad**: altered message, another wallet, another
@@ -320,16 +399,20 @@ key's signature, garbage, an address that is not 32 bytes, stale and future time
 and an MWA payload glued to a different text. 17 checks, 9 of them rejections. A verifier
 that has only ever been seen saying "yes" is worth nothing.
 
-**The contract test** (37 checks) talks to the running server and the real API, and
+**The contract test** (39 checks) talks to the running server and the real API, and
 asserts that every field the app parses is actually there. It exists because the app
 parses JSON by hand with `org.json`, where a renamed field does not break the build — it
-returns null and the screen goes blank, with the phone in your hand. Two of its checks are
+returns null and the screen goes blank, with the phone in your hand. Four of its checks are
 the kind that do not write themselves: that the list does not come back all at one level,
-and that no `fuente` string carries Spanish prose.
+that no `fuente` string carries Spanish prose, and that a 404 and a 400 each come back with
+an error id — the path only taken once something has already gone wrong.
 
-**The alert tests** (11 JVM tests) cover the decision to notify. Five of them check that it
-**does not** notify. One checks that the English text carries no Spanish. It is the only
-part of the alert that can be verified without a phone in hand, so it is verified.
+**The JVM tests** (45 of them) cover the decision to notify and the text the screen shows, including the history's sentences and the one case the key contracts cannot see: a boolean or a key that arrives as text.
+Five check that the alert **does not** notify. Eight cover what a person sees when something
+fails: that every error id has a sentence in both languages, that the English one carries no
+Spanish, that no sentence is identical in the two languages, and that an id nobody wrote is
+shown as an id instead of being swallowed. These are
+the only parts that can be verified without a phone in hand, so they are verified.
 
 All of them exit 1 on failure.
 
