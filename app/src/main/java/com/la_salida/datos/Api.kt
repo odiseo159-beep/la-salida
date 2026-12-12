@@ -19,7 +19,36 @@ import org.json.JSONObject
  */
 class Api(private val base: String = BuildConfig.PROXY_URL) {
 
-    class ApiException(mensaje: String, val codigo: Int? = null) : IOException(mensaje)
+    /**
+     * Un no del proxy, ya reducido al id con el que la app escribe la frase.
+     *
+     * `idError` es lo que se enseña (traducido en Textos.kt). El mensaje de la
+     * excepción es solo para el log: nunca se pinta, porque viene del servidor
+     * y el servidor no sabe en qué idioma está el teléfono.
+     */
+    class ApiException(
+        val idError: String,
+        val http: Int? = null,
+    ) : IOException("proxy: $idError (HTTP $http)")
+
+    companion object {
+        /**
+         * El id con el que se habla de un no del proxy.
+         *
+         * Prefiere el `codigo` del cuerpo, que es el que el proxy declara. Si no
+         * viene —un 502 del hosting mientras reinicia, un 429 de un intermediario,
+         * una página de error que no es JSON— se decide por el estado HTTP, que
+         * es lo único fiable que queda. Pura y sin red: la prueba la llama tal cual.
+         */
+        fun idDeError(http: Int, codigo: String?): String {
+            if (!codigo.isNullOrBlank()) return codigo
+            return when {
+                http == 429 -> "demasiadas_peticiones"
+                http in 500..599 -> "fuente_fallo"
+                else -> "proxy_dijo_que_no"
+            }
+        }
+    }
 
     suspend fun lecturaPorPool(pool: String, posicionUsd: Double?): LecturaDeSalida =
         withContext(Dispatchers.IO) {
@@ -164,11 +193,10 @@ class Api(private val base: String = BuildConfig.PROXY_URL) {
             val cuerpo = (if (codigo in 200..299) conexion.inputStream else conexion.errorStream)
                 ?.bufferedReader()?.use { it.readText() } ?: ""
             if (codigo !in 200..299) {
-                val mensaje = runCatching { JSONObject(cuerpo).optString("error") }
-                    .getOrNull()
-                    ?.takeIf { it.isNotBlank() }
-                    ?: "El proxy respondió $codigo"
-                throw ApiException(mensaje, codigo)
+                // El `error` del cuerpo NO se lee: es prosa del servidor, en un
+                // idioma que no tiene por qué ser el del teléfono.
+                val id = runCatching { JSONObject(cuerpo).optString("codigo") }.getOrNull()
+                throw ApiException(idDeError(codigo, id), codigo)
             }
             return JSONObject(cuerpo)
         } finally {
@@ -191,11 +219,8 @@ class Api(private val base: String = BuildConfig.PROXY_URL) {
             val texto = (if (codigo in 200..299) conexion.inputStream else conexion.errorStream)
                 ?.bufferedReader()?.use { it.readText() } ?: ""
             if (codigo !in 200..299) {
-                val mensaje = runCatching { JSONObject(texto).optString("error") }
-                    .getOrNull()
-                    ?.takeIf { it.isNotBlank() }
-                    ?: "El proxy respondió $codigo"
-                throw ApiException(mensaje, codigo)
+                val id = runCatching { JSONObject(texto).optString("codigo") }.getOrNull()
+                throw ApiException(idDeError(codigo, id), codigo)
             }
             return JSONObject(texto)
         } finally {
@@ -223,6 +248,45 @@ class Api(private val base: String = BuildConfig.PROXY_URL) {
             },
             medidoEn = o.optStringOrNull("medidoEn"),
             atribucion = aAtribucion(o.optJSONObject("atribucion")),
+            historia = aHistoria(o.optJSONObject("historia")),
+        )
+    }
+
+    /**
+     * La historia, o null si el proxy no la manda. Ausente y vacia no son lo
+     * mismo: ausente es un proxy viejo y no se dibuja nada; vacia viene con
+     * `razon` y se explica.
+     */
+    private fun aHistoria(o: JSONObject?): Historia? {
+        if (o == null) return null
+        val puntos = o.optJSONArray("puntos") ?: JSONArray()
+        val cambios = o.optJSONObject("cambios")
+        return Historia(
+            razon = o.optStringOrNull("razon"),
+            cuantas = o.optInt("cuantas", 0),
+            desdeHoras = o.optDoubleOrNull("desdeHoras"),
+            puntos = (0 until puntos.length()).map {
+                val x = puntos.getJSONObject(it)
+                PuntoDeHistoria(
+                    haceHoras = x.optDouble("haceHoras", 0.0),
+                    reservaUsd = x.optDoubleOrNull("reservaUsd"),
+                    precioUsd = x.optDoubleOrNull("precioUsd"),
+                    volumen24 = x.optDoubleOrNull("volumen24"),
+                    shareVendedores24 = x.optDoubleOrNull("shareVendedores24"),
+                    top10 = x.optDoubleOrNull("top10"),
+                )
+            },
+            cambios = cambios?.keys()?.asSequence()?.mapNotNull { clave ->
+                val c = cambios.optJSONObject(clave) ?: return@mapNotNull null
+                val de = c.optDoubleOrNull("de") ?: return@mapNotNull null
+                val a = c.optDoubleOrNull("a") ?: return@mapNotNull null
+                clave to CambioDeHistoria(
+                    de = de,
+                    a = a,
+                    share = c.optDoubleOrNull("share"),
+                    salto = c.optDoubleOrNull("salto"),
+                )
+            }?.toMap() ?: emptyMap(),
         )
     }
 

@@ -20,7 +20,7 @@ if (existsSync(ENV) && typeof process.loadEnvFile === "function") {
   try {
     process.loadEnvFile(ENV);
   } catch (err) {
-    console.error(`[env] no se pudo leer ${ENV}: ${err.message}`);
+    console.error(`[env] could not read ${ENV}: ${err.message}`);
   }
 }
 
@@ -92,7 +92,7 @@ async function request(url, { headers = {}, ttl = 30, label = "" } = {}) {
       continue;
     }
     if (res.status === 429 || res.status >= 500) {
-      lastError = new Error(`${label || url} respondió ${res.status}`);
+      lastError = new Error(`${label || url} returned ${res.status}`);
       // La API pública limita a ~30 llamadas por minuto. Con 400 ms no alcanza:
       // ante un 429 hay que esperar segundos, no milisegundos.
       if (res.status === 429) await sleep(2500 * (attempt + 1));
@@ -101,7 +101,7 @@ async function request(url, { headers = {}, ttl = 30, label = "" } = {}) {
     if (!res.ok) {
       // 400 y 401 no se reintentan: son nuestro error, no del servidor.
       const body = await res.text().catch(() => "");
-      const err = new Error(`${label || url} respondió ${res.status}`);
+      const err = new Error(`${label || url} returned ${res.status}`);
       err.status = res.status;
       err.body = body.slice(0, 300);
       throw err;
@@ -110,7 +110,7 @@ async function request(url, { headers = {}, ttl = 30, label = "" } = {}) {
     cacheSet(url, json, ttl);
     return json;
   }
-  throw lastError ?? new Error(`${label || url} no respondió`);
+  throw lastError ?? new Error(`${label || url} did not answer`);
 }
 
 const pro = (path, opts) =>

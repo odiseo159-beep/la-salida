@@ -15,33 +15,34 @@ const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,64}$/;
 
 /**
  * Guarda una watchlist firmada.
- * @returns {{ok: true, pools: string[]}|{ok: false, error: string}}
+ * @returns {{ok: true, pools: string[]}|{ok: false, codigo: string, error: string}}
  */
 export async function guardar({ direccion, pools, fecha, firma }) {
   if (!BASE58.test(direccion ?? "")) {
-    return { ok: false, error: "direccion debe ser una llave pública base58 de Solana." };
+    return { ok: false, codigo: "direccion_invalida", error: "direccion must be a base58 Solana public key." };
   }
   if (!Array.isArray(pools) || pools.length === 0) {
-    return { ok: false, error: "pools debe traer al menos un pool." };
+    return { ok: false, codigo: "pools_vacio", error: "pools must carry at least one pool." };
   }
   if (pools.length > MAXIMO_POOLS) {
-    return { ok: false, error: `No más de ${MAXIMO_POOLS} pools por watchlist.` };
+    return { ok: false, codigo: "demasiados_pools", error: `No more than ${MAXIMO_POOLS} pools per watchlist.` };
   }
   if (!pools.every((p) => typeof p === "string" && BASE58.test(p))) {
-    return { ok: false, error: "cada pool debe ser una dirección base58 válida." };
+    return { ok: false, codigo: "pool_invalido", error: "every pool must be a valid base58 address." };
   }
   if (!fechaDentroDeVentana(fecha)) {
     return {
       ok: false,
+      codigo: "firma_vencida",
       // Decir por qué: una firma vieja no es una firma inválida, y la app tiene
       // que saber que lo que toca es volver a firmar, no reintentar igual.
-      error: "La fecha de la firma está fuera de la ventana. Firma de nuevo.",
+      error: "The signature timestamp is outside the window. Sign again.",
     };
   }
 
   const mensaje = mensajeDeWatchlist({ direccion, pools, fecha });
   if (!firmaValida({ direccion, mensaje, firmaBase58: firma ?? "" })) {
-    return { ok: false, error: "La firma no corresponde a esa billetera y ese mensaje." };
+    return { ok: false, codigo: "firma_invalida", error: "The signature does not match that wallet and that message." };
   }
 
   const ordenados = [...new Set(pools)].sort();

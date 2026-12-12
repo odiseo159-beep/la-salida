@@ -15,12 +15,12 @@ export const LARGO_FIRMA = 64;
 /** Decodifica base58 (el de Bitcoin y Solana) a bytes. */
 export function base58ADatos(texto) {
   if (typeof texto !== "string" || texto.length === 0) {
-    throw new Error("base58 vacío");
+    throw new Error("empty base58");
   }
   const bytes = [0];
   for (const caracter of texto) {
     const valor = ALFABETO.indexOf(caracter);
-    if (valor === -1) throw new Error(`carácter no válido en base58: ${caracter}`);
+    if (valor === -1) throw new Error(`invalid base58 character: ${caracter}`);
     let acarreo = valor;
     for (let i = 0; i < bytes.length; i++) {
       acarreo += bytes[i] * 58;
@@ -46,7 +46,7 @@ const CABECERA_DER = Buffer.from([
 function llavePublicaDesdeBase58(direccion) {
   const crudos = base58ADatos(direccion);
   if (crudos.length !== 32) {
-    throw new Error(`una llave pública de Solana tiene 32 bytes, no ${crudos.length}`);
+    throw new Error(`a Solana public key is 32 bytes, not ${crudos.length}`);
   }
   return createPublicKey({
     key: Buffer.concat([CABECERA_DER, crudos]),
@@ -110,10 +110,10 @@ export function firmaValida({ direccion, mensaje, firmaBase58 }) {
 export function mensajeDeWatchlist({ direccion, pools, fecha }) {
   return [
     "La Salida",
-    "Vigilar estos pools:",
+    "Watch these pools:",
     ...[...pools].sort(),
-    `Billetera: ${direccion}`,
-    `Fecha: ${fecha}`,
+    `Wallet: ${direccion}`,
+    `Date: ${fecha}`,
   ].join("\n");
 }
 

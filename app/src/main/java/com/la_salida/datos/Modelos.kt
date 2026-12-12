@@ -1,5 +1,22 @@
 package com.la_salida.datos
 
+/**
+ * Algo que hay que decirle a la persona: un error o un aviso de que algo salió.
+ *
+ * Guarda el id, no la frase. El mismo motivo que los hallazgos: el proxy manda
+ * ids y números, y la frase se escribe en Textos.kt, en el idioma del teléfono.
+ * Si el estado guardara la frase, la app en inglés enseñaría el castellano del
+ * servidor en cuanto algo fallara.
+ *
+ * `numero` es para las frases que cuentan algo (cuántos pools); `detalle` para
+ * un código técnico que no se traduce (el de la billetera, por ejemplo).
+ */
+data class Mensaje(
+    val id: String,
+    val numero: Int? = null,
+    val detalle: String? = null,
+)
+
 /** Qué tan grave es un hallazgo. El orden importa: INFO < ATENCION < ALARMA. */
 enum class Nivel { INFO, ATENCION, ALARMA;
     companion object {
@@ -74,6 +91,56 @@ data class Pool(
     val tokenBase: String?,
 )
 
+/**
+ * Un punto de la serie que el proxy fue anotando. La edad viene en HORAS y no
+ * como fecha: asi la app no parsea fechas ni se pelea con zonas horarias, y
+ * reusa la misma frase de duracion que ya escribe para la edad del pool.
+ *
+ * Todo es nullable menos la edad: una foto vieja puede no traer un campo que
+ * se agrego despues, y un hueco se dibuja como hueco, no como cero.
+ */
+data class PuntoDeHistoria(
+    val haceHoras: Double,
+    val reservaUsd: Double?,
+    val precioUsd: Double?,
+    val volumen24: Double?,
+    val shareVendedores24: Double?,
+    val top10: Double?,
+)
+
+/**
+ * De cuanto a cuanto fue algo entre la foto mas vieja y AHORA.
+ *
+ * `share` para lo que se mide en porcentaje de si mismo (una reserva que cae
+ * un 18 %); `salto` para lo que ya ES un porcentaje y se mueve en puntos (los
+ * vendedores, la concentracion). Viene uno de los dos, nunca los dos.
+ */
+data class CambioDeHistoria(
+    val de: Double,
+    val a: Double,
+    val share: Double?,
+    val salto: Double?,
+)
+
+/**
+ * La historia de un pool: lo que el proxy anoto, mas el presente.
+ *
+ * Existe porque hay senales que NO tienen historia en ninguna API —la
+ * concentracion en las 10 mayores billeteras y la presion de venta solo vienen
+ * con el valor de hoy—. Si queremos poder decir "esto empeoro", alguien tuvo
+ * que anotarlo antes. Eso es lo unico que esta app tiene y la API no.
+ *
+ * `razon` dice por que no hay historia, cuando no hay. No se esconde: un pool
+ * sin fotos lo dice y explica como empieza a tenerlas.
+ */
+data class Historia(
+    val razon: String?,
+    val cuantas: Int,
+    val desdeHoras: Double?,
+    val puntos: List<PuntoDeHistoria>,
+    val cambios: Map<String, CambioDeHistoria>,
+)
+
 data class LecturaDeSalida(
     val pool: Pool,
     val nivel: Nivel,
@@ -81,6 +148,12 @@ data class LecturaDeSalida(
     val faltantes: List<Faltante>,
     val medidoEn: String?,
     val atribucion: Atribucion?,
+    /**
+     * Nullable a proposito: un APK nuevo contra un proxy viejo no recibe este
+     * campo, y eso NO es lo mismo que "no hay historia" (que llega con razon).
+     * Ausente se dibuja como nada; con razon se dibuja la explicacion.
+     */
+    val historia: Historia? = null,
 )
 
 /**

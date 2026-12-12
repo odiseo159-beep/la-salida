@@ -13,7 +13,7 @@ const BASE = process.argv[2] ?? "http://127.0.0.1:8787";
 
 let fallos = 0;
 const comprobar = (nombre, condicion, detalle = "") => {
-  console.log(`${condicion ? "ok   " : "FALLA"}  ${nombre}${detalle ? ` — ${detalle}` : ""}`);
+  console.log(`${condicion ? "ok  " : "FAIL"}  ${nombre}${detalle ? ` — ${detalle}` : ""}`);
   if (!condicion) fallos++;
 };
 
@@ -29,8 +29,14 @@ const tiene = (objeto, ruta) => {
 
 const pedir = async (ruta) => {
   const res = await fetch(BASE + ruta);
-  if (!res.ok) throw new Error(`${ruta} devolvió ${res.status}`);
+  if (!res.ok) throw new Error(`${ruta} returned ${res.status}`);
   return res.json();
+};
+
+/** Para los noes: interesa el estado y el cuerpo, no que haya salido bien. */
+const pedirFallo = async (ruta) => {
+  const res = await fetch(BASE + ruta);
+  return { status: res.status, cuerpo: await res.json().catch(() => ({})) };
 };
 
 // Los campos EXACTOS que lee Api.kt. Si se cambia uno allá, hay que cambiarlo
@@ -48,15 +54,15 @@ try {
   // ---- /health ----
   const salud = await pedir("/health");
   for (const campo of CAMPOS.salud) {
-    comprobar(`/health tiene ${campo}`, tiene(salud, campo));
+    comprobar(`/health has ${campo}`, tiene(salud, campo));
   }
   comprobar(
-    "la atribución nombra a quien da los datos",
+    "the attribution names whoever gives the data",
     /coingecko|geckoterminal/i.test(salud.atribucion?.texto ?? ""),
     salud.atribucion?.texto,
   );
   comprobar(
-    "el enlace de atribución es de ellos",
+    "the attribution link is theirs",
     /^https:\/\/(www\.)?(coingecko|geckoterminal)\.com/.test(salud.atribucion?.enlace ?? ""),
     salud.atribucion?.enlace,
   );
@@ -64,21 +70,21 @@ try {
   // ---- /v1/lista ----
   const lista = await pedir("/v1/lista?network=solana&fuente=trending&size=2000");
   for (const campo of CAMPOS.lista) {
-    comprobar(`/v1/lista tiene ${campo}`, tiene(lista, campo));
+    comprobar(`/v1/lista has ${campo}`, tiene(lista, campo));
   }
-  comprobar("/v1/lista trae pools", (lista.pools ?? []).length > 0, `${lista.pools?.length} pools`);
+  comprobar("/v1/lista returns pools", (lista.pools ?? []).length > 0, `${lista.pools?.length} pools`);
   const primero = lista.pools?.[0];
   for (const campo of CAMPOS.poolDeLista) {
-    comprobar(`cada pool de la lista tiene ${campo}`, tiene(primero, campo));
+    comprobar(`every pool in the list has ${campo}`, tiene(primero, campo));
   }
   comprobar(
-    "el nivel es uno de los tres que la app conoce",
+    "the level is one of the three the app knows",
     lista.pools.every((p) => ["info", "atencion", "alarma"].includes(p.nivel)),
   );
   // Si todo sale en el mismo nivel, la lista no sirve para decidir nada.
   const niveles = new Set(lista.pools.map((p) => p.nivel));
   comprobar(
-    "la lista discrimina (no todo en el mismo nivel)",
+    "the list discriminates (not everything at one level)",
     niveles.size > 1,
     [...niveles].join(", "),
   );
@@ -88,12 +94,12 @@ try {
   const vig = await pedir(
     `/v1/vigilancia?network=solana&pools=${direcciones.join(",")}&size=2000`,
   );
-  comprobar("/v1/vigilancia devuelve los pools pedidos", vig.pools?.length === direcciones.length);
+  comprobar("/v1/vigilancia returns the pools asked for", vig.pools?.length === direcciones.length);
   for (const campo of CAMPOS.poolDeLista) {
-    comprobar(`cada pool vigilado tiene ${campo}`, tiene(vig.pools?.[0], campo));
+    comprobar(`every watched pool has ${campo}`, tiene(vig.pools?.[0], campo));
   }
   comprobar(
-    "la vigilancia dice qué no miró, en vez de callarlo",
+    "the watch says what it did not look at, instead of keeping quiet",
     (vig.pools?.[0]?.faltantes ?? []).some((f) => f.razon === "no_en_lote"),
   );
 
@@ -102,18 +108,53 @@ try {
     `/v1/exit?network=solana&pool=${direcciones[0]}&size=2000`,
   );
   for (const campo of CAMPOS.lectura) {
-    comprobar(`/v1/exit tiene ${campo}`, tiene(lectura, campo));
+    comprobar(`/v1/exit has ${campo}`, tiene(lectura, campo));
   }
+  // ---- La historia, pegada a la lectura ----
+  // El proxy que el juez clona NO trae fotos: `data/fotos.jsonl` está en el
+  // .gitignore. Así que el contrato no exige que HAYA historia, exige que el
+  // campo esté y que diga la verdad en los dos casos.
+  const hist = lectura.historia;
+  comprobar("/v1/exit carries historia", hist !== undefined && hist !== null);
+  comprobar(
+    "history either has points or says why it has none",
+    (hist?.puntos?.length ?? 0) > 0 || typeof hist?.razon === "string",
+    JSON.stringify({ razon: hist?.razon, cuantas: hist?.cuantas }),
+  );
+  comprobar(
+    "history carries no prose: the app writes the sentence",
+    !JSON.stringify(hist ?? {}).match(/[áéíóúñ]|reserve fell|the price/i),
+  );
+  if ((hist?.puntos?.length ?? 0) > 0) {
+    const ultimo = hist.puntos.at(-1);
+    comprobar(
+      "the last point is the present, not the last photo",
+      ultimo.haceHoras === 0,
+      `haceHoras=${ultimo?.haceHoras}`,
+    );
+    comprobar(
+      "points carry ages in hours, never dates",
+      hist.puntos.every((x) => typeof x.haceHoras === "number" && x.en === undefined),
+    );
+    comprobar(
+      "every change is share or salto, never both",
+      Object.values(hist.cambios ?? {}).every(
+        (c) => (c.share === undefined || c.share === null) !== (c.salto === undefined || c.salto === null),
+      ),
+      JSON.stringify(hist.cambios),
+    );
+  }
+
   const h = lectura.hallazgos?.[0];
   for (const campo of CAMPOS.hallazgo) {
-    comprobar(`cada hallazgo tiene ${campo}`, tiene(h, campo));
+    comprobar(`every finding has ${campo}`, tiene(h, campo));
   }
   comprobar(
-    "la fuente es estructurada y no una frase",
+    "the source is structured, not a sentence",
     typeof h?.fuente === "object" && Array.isArray(h?.fuente?.campos),
   );
   comprobar(
-    "la fuente nombra un endpoint de la documentación",
+    "the source names an endpoint from the docs",
     /^\/networks\/\{network\}\//.test(h?.fuente?.endpoint ?? ""),
     h?.fuente?.endpoint,
   );
@@ -124,19 +165,36 @@ try {
     ...(x.fuente?.campos ?? []),
   ]);
   comprobar(
-    "ninguna fuente trae prosa en castellano",
+    "no source carries Spanish prose",
     !fuentes.some((f) => /[áéíóúñ]| del | de la | sin /i.test(f)),
     fuentes.find((f) => /[áéíóúñ]| del | de la | sin /i.test(f)) ?? "",
   );
+  // ---- los noes: la app traduce el `codigo`, nunca la prosa ----
+  //
+  // Sin esto, renombrar un id aqui no rompe nada visible: la app se cae al
+  // `else` y enseña el id crudo. Es el mismo agujero que el contrato de las
+  // claves, en el camino que solo se recorre cuando algo ya salio mal.
+  const noRuta = await pedirFallo("/v1/no-existe-esta-ruta");
+  comprobar(
+    "an unknown route answers 404 with a codigo",
+    noRuta.status === 404 && noRuta.cuerpo.codigo === "ruta_no_servida",
+    `${noRuta.status} ${noRuta.cuerpo.codigo}`,
+  );
+  const noPool = await pedirFallo("/v1/exit?network=solana&pool=no-es-base58");
+  comprobar(
+    "a rejected request answers 400 with a codigo",
+    noPool.status === 400 && noPool.cuerpo.codigo === "pool_invalido",
+    `${noPool.status} ${noPool.cuerpo.codigo}`,
+  );
 } catch (err) {
-  console.error(`\nNo se pudo terminar: ${err.message}`);
-  console.error(`¿Está corriendo el proxy en ${BASE}?`);
+  console.error(`\nCould not finish: ${err.message}`);
+  console.error(`Is the proxy running at ${BASE}?`);
   process.exit(1);
 }
 
 console.log();
 if (fallos) {
-  console.error(`${fallos} comprobación(es) falló(aron).`);
+  console.error(`${fallos} check(s) failed.`);
   process.exit(1);
 }
-console.log("El proxy devuelve lo que la app lee.");
+console.log("The proxy returns what the app reads.");

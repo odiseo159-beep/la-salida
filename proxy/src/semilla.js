@@ -36,7 +36,7 @@ export async function leerSemilla() {
         const delRepo = JSON.parse(await readFile(SEMILLA_DEL_REPO, "utf8"));
         await mkdir(RUTA_DATOS, { recursive: true });
         await writeFile(ARCHIVO, JSON.stringify(delRepo, null, 2), "utf8");
-        console.log(`[semilla] copiada del repo a ${ARCHIVO}: ${delRepo.length} pools`);
+        console.log(`[seed] copied from the repo to ${ARCHIVO}: ${delRepo.length} pools`);
         return delRepo;
       } catch {
         return [];
@@ -96,12 +96,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (actual.length && !forzar) {
     // Rehacer la semilla cambia los pools y deja huérfanas las fotos que el
     // poller ya tomó. Un juez que corra esto sin querer perdería la historia.
-    console.log(`Ya hay una semilla de ${actual.length} pools en data/semilla.json.`);
-    console.log("No la toco. Si de verdad quieres rehacerla: node src/semilla.js --forzar");
-    console.log("Ojo: al rehacerla, las fotos ya tomadas quedan huérfanas.");
+    console.log(`data/semilla.json already holds a seed of ${actual.length} pools.`);
+    console.log("Leaving it as it is. To really rebuild it: node src/semilla.js --forzar");
+    console.log("Careful: rebuilding it orphans the photos already taken.");
   } else {
     const pools = await construirSemilla();
-    console.log(`semilla: ${pools.length} pools`);
+    console.log(`seed: ${pools.length} pools`);
     for (const p of pools) console.log(` ${String(p.dex).padEnd(22)} ${p.name}`);
   }
 }

@@ -2,9 +2,11 @@ package com.la_salida.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,14 +45,15 @@ import com.la_salida.SalidaUiState
 import androidx.compose.ui.platform.LocalContext
 import com.la_salida.datos.Atribucion
 import com.la_salida.datos.Hallazgo
+import com.la_salida.datos.Historia
 import com.la_salida.datos.Nivel
 import com.la_salida.datos.EstadoVigilado
 
 // Un color por nivel. Tres, no un degradado: el nivel es una decisión, no una
-// temperatura.
-private val ROJO = Color(0xFFB3261E)
-private val AMBAR = Color(0xFF8A6100)
-private val NEUTRO = Color(0xFF4A4744)
+// temperatura. Los valores viven en theme/Color.kt, con sus contrastes medidos.
+private val ROJO = com.la_salida.ui.theme.Alarma
+private val AMBAR = com.la_salida.ui.theme.Atencion
+private val NEUTRO = com.la_salida.ui.theme.Info
 
 private fun colorDe(nivel: Nivel): Color = when (nivel) {
     Nivel.ALARMA -> ROJO
@@ -76,7 +79,14 @@ fun PantallaSalida(
 
         estado.error?.let {
             Spacer(Modifier.height(8.dp))
-            Text(it, color = ROJO, style = MaterialTheme.typography.bodySmall)
+            // La frase se escribe aquí con el idioma del teléfono. El estado
+            // solo trae el id: lo que el servidor diga, y en qué idioma lo
+            // diga, no llega nunca a la pantalla.
+            Text(
+                Textos.mensaje(it, idioma),
+                color = ROJO,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
 
         // Si el proxy no tiene llave Analyst, decirlo aquí y no fingir que la
@@ -101,6 +111,14 @@ fun PantallaSalida(
                 DetalleDelPool(estado, idioma, onCerrarPool, onAlternarVigilado)
             estado.cargandoLista -> Cargando()
             else -> {
+                // Solo en la lista, no en el detalle: ahi ya se esta mirando un
+                // pool concreto y la linea estorbaria.
+                Text(
+                    Textos.queMira(idioma),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NEUTRO,
+                )
+                Spacer(Modifier.height(8.dp))
                 SelectorDeFuente(estado.fuente, idioma, onCambiarFuente)
                 ListaDePools(
                     pools = estado.lista,
@@ -300,8 +318,11 @@ private fun DetalleDelPool(
                 shape = RoundedCornerShape(4.dp),
             ) {
                 Text(
+                    // Oscuro sobre el color del nivel, no blanco: los tres niveles son ahora
+                    // tonos claros (se leen sobre fondo oscuro) y blanco encima de ellos se
+                    // queda en 2,4:1. Así son 6,8:1 o mejor.
                     Textos.nivel(lectura.nivel, idioma).uppercase(),
-                    color = Color.White,
+                    color = com.la_salida.ui.theme.SobreAccion,
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                 )
@@ -333,6 +354,11 @@ private fun DetalleDelPool(
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(lectura.hallazgos, key = { it.id }) { h -> FilaHallazgo(h, idioma) }
 
+            // La historia va ANTES de "lo que no se pudo mirar": es lo unico
+            // que esta app sabe y la API no, asi que no puede ir al final junto
+            // a las disculpas.
+            lectura.historia?.let { h -> item { SeccionDeHistoria(h, idioma) } }
+
             if (lectura.faltantes.isNotEmpty()) {
                 item {
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -343,6 +369,13 @@ private fun DetalleDelPool(
                     )
                 }
                 items(lectura.faltantes, key = { it.id }) { f ->
+                    // El nombre arriba y la razon debajo: dos hallazgos que
+                    // faltan por lo mismo daban dos lineas identicas.
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        Textos.nombreDeHallazgo(f.id, idioma),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                     Text(
                         Textos.faltante(f.id, f.razon, idioma),
                         style = MaterialTheme.typography.bodySmall,
@@ -352,6 +385,72 @@ private fun DetalleDelPool(
             }
 
             item { RenglonDeAtribucion(lectura.atribucion) }
+        }
+    }
+}
+
+/**
+ * La historia del pool: lo que el proxy fue anotando.
+ *
+ * Por que esta seccion existe y no es un adorno: la concentracion en las 10
+ * mayores billeteras y la presion de venta NO tienen historia en ninguna API
+ * —vienen con el valor de hoy y nada mas—. Si aqui se puede decir "la reserva
+ * cayo un 99 %" es porque alguien lo anoto antes. Eso es lo unico que esta app
+ * tiene y la fuente no.
+ *
+ * Las barras son la reserva, que es la serie que se lee de un golpe. El ultimo
+ * punto no es una foto: es el pool en vivo, y por eso dice "ahora".
+ */
+@Composable
+private fun SeccionDeHistoria(h: Historia, idioma: Idioma) {
+    val t = Textos.historia(h, idioma)
+    Column {
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        Text(t.titulo, style = MaterialTheme.typography.labelLarge)
+        Spacer(Modifier.height(4.dp))
+        t.frases.forEach { frase ->
+            Text(frase, style = MaterialTheme.typography.bodySmall, color = NEUTRO)
+        }
+
+        val serie = h.puntos.mapNotNull { p -> p.reservaUsd?.let { p.haceHoras to it } }
+        // Con un punto no hay barras que comparar, y una sola barra miente:
+        // parece una tendencia.
+        if (serie.size >= 2) {
+            val tope = serie.maxOf { it.second }
+            Spacer(Modifier.height(8.dp))
+            serie.takeLast(6).forEach { (horas, valor) ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(vertical = 2.dp),
+                ) {
+                    Text(
+                        Textos.hacePequeno(horas, idioma),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NEUTRO,
+                        modifier = Modifier.width(52.dp),
+                    )
+                    Box(Modifier.weight(1f)) {
+                        Box(
+                            Modifier
+                                // Un minimo visible: una reserva que se fue a
+                                // cero tiene que VERSE como una raya, no
+                                // desaparecer y parecer un dato que falta.
+                                .fillMaxWidth(
+                                    if (tope > 0) (valor / tope).toFloat().coerceIn(0.01f, 1f) else 0.01f
+                                )
+                                .height(10.dp)
+                                .background(com.la_salida.ui.theme.Accion, RoundedCornerShape(2.dp)),
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        Textos.usdPublico(valor),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NEUTRO,
+                        modifier = Modifier.width(64.dp),
+                    )
+                }
+            }
         }
     }
 }

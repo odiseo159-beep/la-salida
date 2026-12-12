@@ -1,6 +1,8 @@
 package com.la_salida.ui
 
 import com.la_salida.datos.Hallazgo
+import com.la_salida.datos.Historia
+import com.la_salida.datos.Mensaje
 import com.la_salida.datos.Nivel
 import com.la_salida.datos.RazonDeAviso
 import java.util.Locale
@@ -30,6 +32,9 @@ data class AvisoDePool(
 
 data class TextoAviso(val titulo: String, val cuerpo: String)
 
+/** La historia de un pool, ya en palabras: un título y las frases que toquen. */
+data class TextoHistoria(val titulo: String, val frases: List<String>)
+
 
 object Textos {
 
@@ -51,6 +56,7 @@ object Textos {
 
     fun de(h: Hallazgo, idioma: Idioma): TextoHallazgo = when (h.id) {
         "salida_vs_pool" -> salidaVsPool(h, idioma)
+        "salida_vs_volumen" -> salidaVsVolumen(h, idioma)
         "tamano_pool" -> tamanoPool(h, idioma)
         "se_apago" -> seApago(h, idioma)
         "pool_inactivo" -> poolInactivo(h, idioma)
@@ -125,6 +131,7 @@ object Textos {
             "se_apago" -> if (es) "el pool se apagó" else "the pool went quiet"
             "pool_inactivo" -> if (es) "casi nadie lo opera" else "almost nobody trades it"
             "salida_vs_pool" -> if (es) "tu salida ya no cabe en el pool" else "your exit no longer fits the pool"
+            "salida_vs_volumen" -> if (es) "tu salida pesa mucho para lo que se mueve" else "your exit is large for what trades"
             "presion_de_venta" -> if (es) "los vendedores se adelantaron" else "sellers got ahead"
             "liquidez_retirada" -> if (es) "retiraron liquidez" else "liquidity was pulled"
             "mismo_que_puso_retiro" -> if (es) "quien puso la liquidez la retiró" else "whoever added the liquidity pulled it"
@@ -136,6 +143,161 @@ object Textos {
     }
 
     /** Lo que el proxy no pudo mirar. Se dice, no se esconde. */
+    /**
+     * La edad de un punto de la serie, corta, para que quepa al lado de la
+     * barra. "ahora" para el presente: el último punto es el pool en vivo, no
+     * una foto, y eso hay que poder verlo.
+     */
+    /** El mismo formato de dólares que las frases, para las etiquetas. */
+    fun usdPublico(v: Double?): String = usd(v)
+
+    fun hacePequeno(horas: Double, i: Idioma): String {
+        val es = i == Idioma.ES
+        return when {
+            horas < 0.1 -> if (es) "ahora" else "now"
+            horas < 1 -> "${Math.round(horas * 60)} min"
+            horas < 48 -> "${Math.round(horas)} h"
+            else -> "${Math.round(horas / 24)} d"
+        }
+    }
+
+    /**
+     * Cuánto tiene que haberse movido algo para merecer una frase.
+     *
+     * No es un umbral de nivel —esos viven en el proxy— sino una decisión de
+     * presentación: una reserva que bajó un 0,3 % no es una noticia, y llenar
+     * la pantalla de no-noticias enseña a la gente a no leerla.
+     */
+    private const val MINIMO_PARA_CONTARLO = 0.05
+
+    /**
+     * Como `pct`, pero sin decir "100 %" de algo que no se fue del todo.
+     *
+     * Una reserva que cayó el 99,95 % redondea a "cayó un 100,0 %" con $1.996
+     * todavía dentro. Es una cifra falsa, y justo en la frase más dramática de
+     * la pantalla, que es donde más se mira.
+     */
+    private fun pctCambio(v: Double): String = if (v < 1.0 && v >= 0.999) "99.9%" else pct(v)
+
+    /**
+     * La historia de un pool en palabras.
+     *
+     * El proxy manda la serie y los cambios en números; la frase se escribe
+     * aquí, igual que con los hallazgos. Y cuando no hay historia no se calla:
+     * dice cómo un pool empieza a tenerla, que es algo que la persona puede
+     * hacer.
+     */
+    fun historia(h: Historia, i: Idioma): TextoHistoria {
+        val es = i == Idioma.ES
+        if (h.razon == "sin_fotos") return TextoHistoria(
+            if (es) "Historia" else "History",
+            listOf(
+                if (es)
+                    "De este pool todavía no hay fotos. El proxy fotografía los de su semilla y los de una watchlist firmada: ponlo a vigilar y firma la lista, y desde ahí empieza a tener historia."
+                else
+                    "There are no snapshots of this pool yet. The proxy photographs the pools in its seed and the ones in a signed watchlist: watch it, sign the list, and history starts from there.",
+            ),
+        )
+        if (h.razon == "poller_apagado") return TextoHistoria(
+            if (es) "Historia" else "History",
+            listOf(
+                if (es)
+                    "Aquí nadie está fotografiando pools ahora mismo, así que no hay historia que comparar. Esto no se arregla desde el teléfono."
+                else
+                    "Nothing is photographing pools here right now, so there is no history to compare. This is not something you can fix from the phone.",
+            ),
+        )
+        if (h.razon != null) return TextoHistoria(
+            if (es) "Historia" else "History",
+            listOf(
+                if (es) "La historia guardada no se pudo leer."
+                else "The stored history could not be read.",
+            ),
+        )
+
+        val titulo = if (es) "Cambios desde hace ${vivido(h.desdeHoras ?: 0.0, i)}"
+        else "Changes since ${vivido(h.desdeHoras ?: 0.0, i)} ago"
+
+        val frases = mutableListOf<String>()
+        h.cambios["reservaUsd"]?.share?.let { cambio ->
+            val c = h.cambios["reservaUsd"]!!
+            if (kotlin.math.abs(cambio) >= MINIMO_PARA_CONTARLO) frases += if (es)
+                "La reserva ${if (cambio < 0) "cayó" else "subió"} un ${pctCambio(kotlin.math.abs(cambio))}: de ${usd(c.de)} a ${usd(c.a)}."
+            else
+                "The reserve ${if (cambio < 0) "fell" else "rose"} ${pctCambio(kotlin.math.abs(cambio))}: from ${usd(c.de)} to ${usd(c.a)}."
+        }
+        h.cambios["shareVendedores24"]?.salto?.let { salto ->
+            val c = h.cambios["shareVendedores24"]!!
+            if (kotlin.math.abs(salto) >= MINIMO_PARA_CONTARLO) frases += if (es)
+                "Los vendedores pasaron del ${pct(c.de)} al ${pct(c.a)} de quienes se mueven en 24 horas."
+            else
+                "Sellers went from ${pct(c.de)} to ${pct(c.a)} of those moving in 24 hours."
+        }
+        h.cambios["top10"]?.salto?.let { salto ->
+            val c = h.cambios["top10"]!!
+            if (kotlin.math.abs(salto) >= MINIMO_PARA_CONTARLO) frases += if (es)
+                "Las 10 mayores billeteras pasaron del ${pct(c.de)} al ${pct(c.a)} del suministro."
+            else
+                "The 10 largest wallets went from ${pct(c.de)} to ${pct(c.a)} of the supply."
+        }
+        h.cambios["volumen24"]?.share?.let { cambio ->
+            if (kotlin.math.abs(cambio) >= MINIMO_PARA_CONTARLO) frases += if (es)
+                "El volumen de 24 horas ${if (cambio < 0) "cayó" else "subió"} un ${pctCambio(kotlin.math.abs(cambio))}."
+            else
+                "24-hour volume ${if (cambio < 0) "fell" else "rose"} ${pctCambio(kotlin.math.abs(cambio))}."
+        }
+        h.cambios["precioUsd"]?.share?.let { cambio ->
+            if (kotlin.math.abs(cambio) >= MINIMO_PARA_CONTARLO) frases += if (es)
+                "El precio ${if (cambio < 0) "cayó" else "subió"} un ${pctCambio(kotlin.math.abs(cambio))}."
+            else
+                "The price ${if (cambio < 0) "fell" else "rose"} ${pctCambio(kotlin.math.abs(cambio))}."
+        }
+
+        if (frases.isEmpty()) frases += if (es)
+            "Nada se movió lo bastante como para contarlo."
+        else
+            "Nothing moved enough to be worth saying."
+        return TextoHistoria(titulo, frases)
+    }
+
+    /**
+     * La linea que dice qué mira la app y qué NO mira, en el primer pantallazo.
+     *
+     * Existe porque quien abre esto por primera vez ve una lista de pools y dos
+     * campos, y no tiene cómo saber que la cifra que decide de verdad —el
+     * impacto real de tu swap— sale de cotizarlo, no de aquí. Decirlo al frente
+     * es más honesto que esconderlo en el README.
+     */
+    fun queMira(idioma: Idioma): String = if (idioma == Idioma.ES)
+        "Mira profundidad, demanda y quién está vendiendo. No cotiza tu swap."
+    else
+        "It looks at depth, demand and who is selling. It does not quote your swap."
+
+    /**
+     * Como se llama un hallazgo cuando hay que nombrarlo sin poder mostrarlo.
+     *
+     * Visto en el emulador: dos hallazgos que faltan por la misma razon daban
+     * dos lineas identicas —"Reading this needs an Analyst-plan key." dos
+     * veces— sin decir que era lo que no se pudo mirar. Una lista de cosas que
+     * faltan tiene que decir que falta.
+     */
+    fun nombreDeHallazgo(id: String, i: Idioma): String {
+        val es = i == Idioma.ES
+        return when (id) {
+            "salida_vs_pool" -> if (es) "Tu salida frente al pool" else "Your exit against the pool"
+            "salida_vs_volumen" -> if (es) "Tu salida frente a lo que se mueve" else "Your exit against what trades"
+            "tamano_pool" -> if (es) "El tamaño del pool" else "The pool's size"
+            "se_apago" -> if (es) "Si el pool se apagó" else "Whether the pool went quiet"
+            "pool_inactivo" -> if (es) "Si el pool está parado" else "Whether the pool is idle"
+            "presion_de_venta" -> if (es) "La presión de venta" else "Sell pressure"
+            "edad_del_pool" -> if (es) "La edad del pool" else "The pool's age"
+            "liquidez_retirada" -> if (es) "Los retiros de liquidez" else "Liquidity removals"
+            "mismo_que_puso_retiro" -> if (es) "Si quien puso la liquidez la retiró" else "Whether whoever added the liquidity pulled it"
+            "concentracion" -> if (es) "La concentración en pocas billeteras" else "Concentration in a few wallets"
+            else -> id
+        }
+    }
+
     fun faltante(id: String, razon: String, idioma: Idioma): String = when (razon) {
         "dex_no_cubierto" -> if (idioma == Idioma.ES)
             "Los retiros de liquidez solo se pueden ver en PumpSwap y Meteora DAMM V2. En este DEX, no."
@@ -156,6 +318,87 @@ object Textos {
         else -> if (idioma == Idioma.ES) "Sin datos para $id." else "No data for $id."
     }
 
+    /**
+     * Lo que se le dice a la persona cuando algo falla o algo pasó.
+     *
+     * El mismo trato que los hallazgos: el proxy manda un id y la frase se
+     * escribe aquí. Así una app en inglés no enseña el castellano del servidor
+     * en cuanto se cae la fuente de datos.
+     *
+     * Solo tienen frase propia los casos que alguien puede provocar o resolver.
+     * Los demás —una red no soportada, un size negativo, una ruta que no
+     * existe— son errores de programación que esta app no puede cometer: si
+     * aparecen, lo útil es ver el id, no una frase amable que esconda cuál fue.
+     *
+     * `tools/verificar-errores.mjs` compara estos ids contra los que el proxy
+     * declara, en las dos direcciones.
+     */
+    fun mensaje(m: Mensaje, idioma: Idioma): String {
+        val es = idioma == Idioma.ES
+        return when (m.id) {
+            // --- lo que contesta el proxy ---
+            "pool_no_encontrado" ->
+                if (es) "No encontramos ese pool." else "We could not find that pool."
+            "token_sin_pools" ->
+                if (es) "Ese token no tiene ningún pool que podamos leer."
+                else "That token has no pool we can read."
+            "token_invalido", "pool_invalido", "direccion_invalida" ->
+                if (es) "Esa no parece una dirección de Solana."
+                else "That does not look like a Solana address."
+            "fuente_fallo" ->
+                if (es) "La fuente de datos no contestó. Prueba otra vez en un momento."
+                else "The data source did not answer. Try again in a moment."
+            "demasiadas_peticiones" ->
+                if (es) "Demasiadas peticiones seguidas. Espera un minuto."
+                else "Too many requests in a row. Wait a minute."
+            "demasiados_pools" ->
+                if (es) "Estás vigilando demasiados pools."
+                else "You are watching too many pools."
+            "firma_vencida" ->
+                if (es) "La firma caducó. Firma de nuevo." else "The signature expired. Sign again."
+            "firma_invalida" ->
+                if (es) "La firma no corresponde a esa billetera."
+                else "The signature does not match that wallet."
+
+            // --- lo que decide la app, sin preguntar al proxy ---
+            "token_corto" ->
+                if (es) "Esa no parece una dirección de token de Solana."
+                else "That does not look like a Solana token address."
+            "sin_billetera_o_pools" ->
+                if (es) "Conecta la billetera y marca al menos un pool."
+                else "Connect the wallet and mark at least one pool."
+            "sin_watchlist" ->
+                if (es) "Primero firma la watchlist: es lo que dice qué vigilar."
+                else "Sign the watchlist first: it is what says what to watch."
+            "sin_conexion" ->
+                if (es) "No se pudo hablar con el proxy."
+                else "Could not reach the proxy."
+
+            // --- la billetera ---
+            "firma_rechazada" ->
+                if (es) "La firma falló (${m.detalle})." else "Signing failed (${m.detalle})."
+            "fallo_billetera" ->
+                if (es) "La billetera falló (${m.detalle})." else "The wallet failed (${m.detalle})."
+            "firma_corta" ->
+                if (es) "La billetera devolvió ${m.numero} bytes; una firma tiene 64."
+                else "The wallet returned ${m.numero} bytes; a signature is 64."
+
+            // --- lo que salió bien ---
+            "watchlist_firmada" ->
+                if (es) "Watchlist firmada: ${m.numero} pools."
+                else "Watchlist signed: ${m.numero} pools."
+            "revisando" ->
+                if (es) "Revisando ${m.numero} pools…" else "Checking ${m.numero} pools…"
+
+            // Un id sin frase se enseña como id: es un fallo que no deberíamos
+            // poder provocar, y esconderlo detrás de «algo salió mal» le quita
+            // a quien lo vea lo único que sirve para arreglarlo.
+            else ->
+                if (es) "El proxy rechazó la petición (${m.id})."
+                else "The proxy rejected the request (${m.id})."
+        }
+    }
+
     // ---------- cada hallazgo ----------
 
     private fun salidaVsPool(h: Hallazgo, i: Idioma): TextoHallazgo {
@@ -171,6 +414,70 @@ object Textos {
             if (cabe) "Your exit is ${pct(share)} of the pool. It fits."
             else "Your exit is ${pct(share)} of the entire pool.",
             "You want to take out ${usd(posicion)} from a pool holding ${usd(reserva)} in all.",
+        )
+    }
+
+    /**
+     * La reserva dice si cabes; esto dice si hay con quién. Son dos preguntas
+     * distintas y por eso son dos hallazgos: un pool con reserva de sobra y sin
+     * volumen deja que el anterior diga "cabe" y aun así no se sale.
+     *
+     * `porRitmo` dice que el día no se midió contra las 24 horas sino contra el
+     * ritmo de las últimas 6, porque era menor. Cuando pasa hay que decirlo, o
+     * la cifra contradice a `se_apago` sin explicar por qué.
+     */
+    private fun salidaVsVolumen(h: Hallazgo, i: Idioma): TextoHallazgo {
+        val share = h.dbl("share") ?: 0.0
+        val posicion = h.dbl("posicionUsd")
+        val dia = h.dbl("volumenDia")
+        val veinticuatro = h.dbl("volumen24")
+        val porRitmo = h.datos["porRitmo"] == true
+        // Por debajo de 24 h de vida el pool no tiene un día: lo dice el proxy
+        // con `desdeQueAbrio`, no lo deduce la app. Si además manda el ritmo de
+        // 6 h, el denominador es un día proyectado y la frase sigue hablando de
+        // día; solo cuando el denominador ES la vida entera cambia el titular.
+        val desdeQueAbrio = h.datos["desdeQueAbrio"] == true
+        val vidaEntera = desdeQueAbrio && !porRitmo
+        val cuanto = vivido(h.dbl("edadHoras") ?: 0.0, i)
+        val pasaElDia = share >= 1.0
+        // Con menos de un día de datos no se tranquiliza a nadie.
+        val hayEspacio = h.nivel == Nivel.INFO && !desdeQueAbrio
+        return if (i == Idioma.ES) TextoHallazgo(
+            when {
+                vidaEntera && pasaElDia -> "Tu salida es más de lo que este pool lleva movido desde que abrió."
+                vidaEntera -> "Tu salida es ${pct(share)} de lo que este pool lleva movido desde que abrió."
+                pasaElDia -> "Tu salida es más de lo que este pool mueve en un día."
+                hayEspacio -> "Tu salida es ${pct(share)} de lo que se mueve en un día. Hay espacio."
+                else -> "Tu salida es ${pct(share)} de todo lo que este pool mueve en un día."
+            },
+            when {
+                porRitmo && desdeQueAbrio ->
+                    "Quieres sacar ${usd(posicion)} de un pool que va a ${usd(dia)} por día: el ritmo de las últimas 6 horas, no los ${usd(veinticuatro)} que lleva movidos desde que abrió hace $cuanto."
+                porRitmo ->
+                    "Quieres sacar ${usd(posicion)} de un pool que va a ${usd(dia)} por día: el ritmo de las últimas 6 horas, no los ${usd(veinticuatro)} de las últimas 24."
+                desdeQueAbrio ->
+                    "Quieres sacar ${usd(posicion)} de un pool que lleva movidos ${usd(dia)} desde que abrió hace $cuanto. Menos de un día de vida: no hay un día entero con el que compararlo."
+                else ->
+                    "Quieres sacar ${usd(posicion)} de un pool que movió ${usd(dia)} en 24 horas."
+            },
+        ) else TextoHallazgo(
+            when {
+                vidaEntera && pasaElDia -> "Your exit is more than this pool has traded since it opened."
+                vidaEntera -> "Your exit is ${pct(share)} of everything this pool has traded since it opened."
+                pasaElDia -> "Your exit is more than this pool trades in a day."
+                hayEspacio -> "Your exit is ${pct(share)} of a day's trading. There is room."
+                else -> "Your exit is ${pct(share)} of everything this pool trades in a day."
+            },
+            when {
+                porRitmo && desdeQueAbrio ->
+                    "You want ${usd(posicion)} out of a pool trading at ${usd(dia)} a day — the pace of the last 6 hours, not the ${usd(veinticuatro)} it has traded since it opened $cuanto ago."
+                porRitmo ->
+                    "You want ${usd(posicion)} out of a pool trading at ${usd(dia)} a day — the pace of the last 6 hours, not the ${usd(veinticuatro)} of the last 24."
+                desdeQueAbrio ->
+                    "You want ${usd(posicion)} out of a pool that has traded ${usd(dia)} since it opened $cuanto ago. Less than a day old: there is no full day to compare it against."
+                else ->
+                    "You want ${usd(posicion)} out of a pool that moved ${usd(dia)} in 24 hours."
+            },
         )
     }
 
@@ -261,15 +568,7 @@ object Textos {
     private fun edadDelPool(h: Hallazgo, i: Idioma): TextoHallazgo {
         val horas = h.dbl("horas") ?: 0.0
         val joven = h.nivel == Nivel.ATENCION
-        val cuanto = if (i == Idioma.ES) when {
-            horas < 1 -> "${Math.round(horas * 60)} minutos"
-            horas < 48 -> "${Math.round(horas)} horas"
-            else -> "${Math.round(horas / 24)} días"
-        } else when {
-            horas < 1 -> "${Math.round(horas * 60)} minutes"
-            horas < 48 -> "${Math.round(horas)} hours"
-            else -> "${Math.round(horas / 24)} days"
-        }
+        val cuanto = vivido(horas, i)
         return if (i == Idioma.ES) TextoHallazgo(
             if (horas < 1) "El pool nació hace $cuanto." else "El pool tiene $cuanto.",
             if (joven) "Un pool de menos de un día no tiene historia con la que compararlo."
@@ -322,6 +621,32 @@ object Textos {
     }
 
     // ---------- formato ----------
+
+    /**
+     * Cuánto lleva vivo un pool, en palabras. Lo usan `edad_del_pool` y
+     * `salida_vs_volumen`: si cada uno redondeara a su manera, la misma
+     * pantalla podría decir "8 horas" en una ficha y "7 horas" en la de al
+     * lado. El redondeo es el mismo que el del proxy en `vivido()`.
+     */
+    private fun vivido(horas: Double, i: Idioma): String {
+        // El singular importa: un pool de 70 minutos redondea a 1, y "1 horas"
+        // se lee en dos fichas a la vez (`edad_del_pool` y este hallazgo).
+        fun unidad(n: Long, uno: String, varios: String) = "$n ${if (n == 1L) uno else varios}"
+        // Por debajo de medio minuto el redondeo da 0, y "hace 0 minutos" se lee
+        // roto. En `nuevos` hay pools de dos minutos, asi que esto se alcanza.
+        val reciennacido = horas * 3600 < 30
+        return if (i == Idioma.ES) when {
+            reciennacido -> "menos de un minuto"
+            horas < 1 -> unidad(Math.round(horas * 60), "minuto", "minutos")
+            horas < 48 -> unidad(Math.round(horas), "hora", "horas")
+            else -> unidad(Math.round(horas / 24), "día", "días")
+        } else when {
+            reciennacido -> "less than a minute"
+            horas < 1 -> unidad(Math.round(horas * 60), "minute", "minutes")
+            horas < 48 -> unidad(Math.round(horas), "hour", "hours")
+            else -> unidad(Math.round(horas / 24), "day", "days")
+        }
+    }
 
     private fun pct(v: Double): String =
         String.format(Locale.US, if (v < 0.01) "%.2f%%" else "%.1f%%", v * 100)

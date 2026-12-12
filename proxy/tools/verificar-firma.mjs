@@ -41,7 +41,7 @@ function parDeLlaves() {
 
 let fallos = 0;
 const comprobar = (nombre, condicion) => {
-  console.log(`${condicion ? "ok  " : "FALLA"}  ${nombre}`);
+  console.log(`${condicion ? "ok  " : "FAIL"}  ${nombre}`);
   if (!condicion) fallos++;
 };
 
@@ -53,7 +53,7 @@ for (const original of [
 ]) {
   const vuelta = base58ADatos(datosABase58(original));
   comprobar(
-    `base58 ida y vuelta (${original.length} bytes, ${original[0]} primero)`,
+    `base58 round trip (${original.length} bytes, ${original[0]} first)`,
     Buffer.compare(original, vuelta) === 0,
   );
 }
@@ -65,43 +65,43 @@ const fecha = new Date().toISOString();
 const mensaje = mensajeDeWatchlist({ direccion, pools, fecha });
 const firmaBase58 = datosABase58(sign(null, Buffer.from(mensaje, "utf8"), privateKey));
 
-comprobar("acepta la firma correcta", firmaValida({ direccion, mensaje, firmaBase58 }));
-comprobar("la fecha de ahora está en ventana", fechaDentroDeVentana(fecha));
+comprobar("accepts the correct signature", firmaValida({ direccion, mensaje, firmaBase58 }));
+comprobar("the current timestamp is inside the window", fechaDentroDeVentana(fecha));
 
 // --- el mensaje se arma igual sin importar el orden de los pools ---
 comprobar(
-  "el orden de los pools no cambia el mensaje",
+  "the pool order does not change the message",
   mensajeDeWatchlist({ direccion, pools: [...pools].reverse(), fecha }) === mensaje,
 );
 
 // --- los rechazos ---
 comprobar(
-  "rechaza un mensaje alterado",
+  "rejects an altered message",
   !firmaValida({ direccion, mensaje: mensaje + " ", firmaBase58 }),
 );
 comprobar(
-  "rechaza otra billetera",
+  "rejects another wallet",
   !firmaValida({ direccion: parDeLlaves().direccion, mensaje, firmaBase58 }),
 );
 comprobar(
-  "rechaza una firma de otra llave",
+  "rejects a signature from another key",
   !firmaValida({
     direccion,
     mensaje,
     firmaBase58: datosABase58(sign(null, Buffer.from(mensaje, "utf8"), parDeLlaves().privateKey)),
   }),
 );
-comprobar("rechaza basura por firma", !firmaValida({ direccion, mensaje, firmaBase58: "nopes" }));
+comprobar("rejects garbage as a signature", !firmaValida({ direccion, mensaje, firmaBase58: "nopes" }));
 comprobar(
-  "rechaza una dirección que no es de 32 bytes",
+  "rejects an address that is not 32 bytes",
   !firmaValida({ direccion: "abc", mensaje, firmaBase58 }),
 );
 comprobar(
-  "rechaza una fecha vieja",
+  "rejects a stale timestamp",
   !fechaDentroDeVentana(new Date(Date.now() - 60 * 60_000).toISOString()),
 );
 comprobar(
-  "rechaza una fecha del futuro",
+  "rejects a future timestamp",
   !fechaDentroDeVentana(new Date(Date.now() + 60 * 60_000).toISOString()),
 );
 
@@ -115,15 +115,15 @@ const firmaCruda = sign(null, Buffer.from(mensaje, "utf8"), privateKey);
 const payloadMwa = Buffer.concat([Buffer.from(mensaje, "utf8"), firmaCruda]);
 
 comprobar(
-  "acepta el payload de MWA (mensaje || firma)",
+  "accepts the MWA payload (message || signature)",
   firmaValida({ direccion, mensaje, firmaBase58: datosABase58(payloadMwa) }),
 );
 comprobar(
-  "la firma recortada del payload son los últimos 64 bytes",
+  "the signature cut from the payload is the last 64 bytes",
   Buffer.compare(firmaDelPayload(payloadMwa, mensaje), firmaCruda) === 0,
 );
 comprobar(
-  "rechaza un payload con otro prefijo",
+  "rejects a payload with another prefix",
   !firmaValida({
     direccion,
     mensaje,
@@ -136,7 +136,7 @@ comprobar(
   }),
 );
 comprobar(
-  "rechaza un payload de largo raro",
+  "rejects a payload of odd length",
   !firmaValida({
     direccion,
     mensaje,
@@ -146,7 +146,7 @@ comprobar(
 
 console.log();
 if (fallos) {
-  console.error(`${fallos} comprobación(es) falló(aron).`);
+  console.error(`${fallos} check(s) failed.`);
   process.exit(1);
 }
-console.log("La verificación de firmas acepta lo bueno y rechaza lo malo.");
+console.log("Signature verification accepts the good and rejects the bad.");

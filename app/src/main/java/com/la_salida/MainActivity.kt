@@ -8,11 +8,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -30,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.content.ContextCompat
 import com.la_salida.aviso.Avisos
+import com.la_salida.datos.Mensaje
 import com.la_salida.ui.Idioma
 import com.la_salida.ui.PantallaSalida
 import com.la_salida.ui.Textos
@@ -64,6 +68,14 @@ class MainActivity : ComponentActivity() {
                 val idioma = remember { Idioma.delSistema() }
 
                 LaunchedEffect(Unit) { viewModel.cargarVigiladosLocales() }
+
+                // Con un pool abierto, el detalle reemplaza la lista en el
+                // mismo sitio. Sin esto, el boton atras de Android cerraba la
+                // APP en vez del detalle: el reflejo de cualquiera en Android,
+                // y lo primero que hace quien instala el APK. Habilitado
+                // tambien mientras la lectura carga, que es justo cuando mas
+                // tienta apretar atras.
+                BackHandler(enabled = salida.poolAbierto != null) { viewModel.cerrarPool() }
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     Column(Modifier.padding(innerPadding)) {
@@ -150,7 +162,7 @@ private fun Encabezado(
     idioma: Idioma,
     direccion: String?,
     ocupado: Boolean,
-    mensaje: String?,
+    mensaje: Mensaje?,
     cuantosVigilados: Int,
     firmando: Boolean,
     onConnect: () -> Unit,
@@ -159,22 +171,20 @@ private fun Encabezado(
     onDisconnect: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(Textos.titulo(idioma), style = MaterialTheme.typography.headlineSmall)
-            if (direccion == null) {
-                SeekerConnectButton(onClick = onConnect, enabled = !ocupado)
-            } else {
-                TextButton(onClick = onDisconnect, enabled = !ocupado) {
-                    Text("${direccion.take(4)}…${direccion.takeLast(4)}")
-                }
-            }
+        // El titulo solo en su linea. SeekerConnectButton viene de la libreria
+        // y se queda con todo el ancho que le den: puesto al lado del titulo
+        // se le montaba encima y tapaba media pregunta en un telefono de 1080.
+        // Visto en el emulador; ninguna prueba lo ve.
+        Text(Textos.titulo(idioma), style = MaterialTheme.typography.headlineSmall)
+        if (direccion == null) {
+            Spacer(Modifier.height(8.dp))
+            SeekerConnectButton(onClick = onConnect, enabled = !ocupado)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (direccion != null) {
+                TextButton(onClick = onDisconnect, enabled = !ocupado) {
+                    Text("${direccion.take(4)}…${direccion.takeLast(4)}")
+                }
                 TextButton(
                     onClick = onFirmarWatchlist,
                     // Sin pools marcados no hay nada que firmar: mejor deshabilitar
@@ -201,7 +211,7 @@ private fun Encabezado(
             }
         }
         mensaje?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall)
+            Text(Textos.mensaje(it, idioma), style = MaterialTheme.typography.bodySmall)
         }
     }
 }

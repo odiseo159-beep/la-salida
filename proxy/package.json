@@ -11,7 +11,7 @@
     "start": "node src/server.js",
     "semilla": "node src/semilla.js",
     "fotos": "node src/poller.js",
-    "verificar": "node tools/verificar-claves.mjs && node tools/verificar-firma.mjs",
+    "verificar": "node tools/verificar-claves.mjs && node tools/verificar-errores.mjs && node tools/verificar-historia.mjs && node tools/verificar-firma.mjs",
     "verificar-contrato": "node tools/verificar-contrato.mjs"
   }
 }

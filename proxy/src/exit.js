@@ -13,6 +13,11 @@
 export const UMBRALES = {
   // Tu salida como porcentaje de la reserva total del pool.
   salidaVsPool: { alarma: 0.10, atencion: 0.02 },
+  // Tu salida como porcentaje de lo que el pool movió DE VERDAD en 24 h.
+  // Separado de salidaVsPool a propósito: la reserva dice si cabes, el volumen
+  // dice si hay con quién. Un pool puede tener reserva de sobra y ningún
+  // comprador, y ahí "cabe" no significa "sale".
+  salidaVsVolumen: { alarma: 0.50, atencion: 0.15 },
   // Porcentaje de vendedores únicos sobre el total de participantes únicos.
   vendedores: { alarma: 0.60, atencion: 0.55, saltoMinimo: 0.10 },
   // Liquidez retirada neta en 24 h, como porcentaje de la reserva de hoy.
@@ -93,6 +98,7 @@ export const DEX_CON_EVENTOS = new Set(["pumpswap", "meteora-damm-v2"]);
 const PRIORIDAD = [
   "se_apago",
   "salida_vs_pool",
+  "salida_vs_volumen",
   "pool_inactivo",
   "concentracion",
   "presion_de_venta",
@@ -111,10 +117,56 @@ function pct(n) {
   return `${(n * 100).toFixed(n < 0.01 ? 2 : 1)}%`;
 }
 
+// Conteos: el mismo agrupado que `miles()` de Textos.kt y de construir.mjs, para que
+// la misma frase diga la misma cifra en el JSON, en la pantalla y en el video.
+//
+// Tolera nulo porque el resto del archivo ya lo hace: `datos` coerciona con
+// `Number(x ?? 0)` y `elegirVentana` también, de modo que una ventana se elige
+// si la muestra alcanza aunque le falte un campo. Formatear ese campo directo
+// sería la única línea del archivo que da por hecho que está. Un `?? 0` menos
+// no es un bug visible: es un throw dentro de un hallazgo.
+// Cuánto lleva vivo un pool, en palabras. Lo usan `edad_del_pool` y
+// `salida_vs_volumen`: si cada uno redondeara a su manera, la misma pantalla
+// podría decir "8 hours" en una ficha y "7 hours" en la de al lado.
+/**
+ * Qué parte del suministro tienen las 10 mayores billeteras, en tanto por uno.
+ *
+ * Exportada porque la necesitan tres sitios: el hallazgo `concentracion`, el
+ * poller cuando toma la foto, y la ruta que arma el punto de AHORA de la
+ * historia. Tres copias de esta suma es como la serie empieza a no cuadrar
+ * consigo misma.
+ *
+ * Devuelve null —no 0— cuando no hay holders: 0 se leería como "nadie tiene
+ * nada", que es imposible.
+ */
+export function top10De(holders) {
+  if (!holders?.holders?.length) return null;
+  const suma = holders.holders
+    .slice(0, 10)
+    .reduce((s, h) => s + (Number(h.percentage ?? h.percentage_of_supply ?? 0) || 0), 0) / 100;
+  return suma > 0 ? suma : null;
+}
+
+function vivido(horas) {
+  // El singular importa: un pool de 70 minutos sale redondeado a 1, y "1 hours
+  // old" se lee en dos fichas a la vez (`edad_del_pool` y `salida_vs_volumen`).
+  const unidad = (n, palabra) => `${n} ${palabra}${n === 1 ? "" : "s"}`;
+  // Por debajo de medio minuto el redondeo da 0, y "born 0 minutes ago" se lee
+  // roto. En `nuevos` hay pools de dos minutos, asi que esto se alcanza.
+  if (horas * 3600 < 30) return "less than a minute";
+  if (horas < 1) return unidad(Math.round(horas * 60), "minute");
+  if (horas < 48) return unidad(Math.round(horas), "hour");
+  return unidad(Math.round(horas / 24), "day");
+}
+
+function miles(n) {
+  return Number(n ?? 0).toLocaleString("en-US");
+}
+
 function usd(n) {
   if (n === null || n === undefined) return "—";
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)} M`;
-  if (n >= 1_000) return `$${(n / 1_000).toFixed(1)} mil`;
+  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
+  if (n >= 1_000) return `$${(n / 1_000).toFixed(1)}k`;
   return `$${n.toFixed(2)}`;
 }
 
@@ -142,28 +194,126 @@ export function lecturaDeSalida(pool, opciones = {}) {
       level,
       titular:
         level === "info"
-          ? `Tu salida es ${pct(share)} del pool. Cabe.`
-          : `Tu salida es ${pct(share)} de todo el pool.`,
-      detalle: `Quieres sacar ${usd(posicionUsd)} de un pool que tiene ${usd(pool.reserveUsd)} en total.`,
+          ? `Your exit is ${pct(share)} of the pool. It fits.`
+          : `Your exit is ${pct(share)} of the entire pool.`,
+      detalle: `You want to take out ${usd(posicionUsd)} from a pool holding ${usd(pool.reserveUsd)} in all.`,
       valor: share,
       umbral: u,
       datos: { posicionUsd, reservaUsd: pool.reserveUsd, share, dex: pool.dex },
       // El impacto estimado solo tiene sentido en producto constante.
       impactoEstimado: esProductoConstante ? share / (share + 0.5) : null,
       impactoNota: esProductoConstante
-        ? "Estimación de producto constante, no una cotización. La cifra real sale de cotizar el swap."
-        : `${pool.dex ?? "este DEX"} usa liquidez concentrada: la reserva total no dice la profundidad al precio de hoy. No estimamos impacto.`,
+        ? "A constant-product estimate, not a quote. The real figure comes from quoting the swap."
+        : `${pool.dex ?? "this DEX"} uses concentrated liquidity: the total reserve does not tell you the depth at today's price. We do not estimate impact.`,
       fuente: FUENTE.poolsMulti(["reserve_in_usd"]),
     });
   } else if (pool.reserveUsd) {
     hallazgos.push({
       id: "tamano_pool",
       level: "info",
-      titular: `El pool tiene ${usd(pool.reserveUsd)}.`,
-      detalle: "Dinos cuánto quieres sacar y te decimos qué porcentaje del pool es.",
+      titular: `The pool holds ${usd(pool.reserveUsd)}.`,
+      detalle: "Tell us how much you want out and we'll tell you what share of the pool that is.",
       valor: pool.reserveUsd,
       datos: { reservaUsd: pool.reserveUsd },
       fuente: FUENTE.poolsMulti(["reserve_in_usd"]),
+    });
+  }
+
+  // La edad se calcula aquí arriba porque la usan dos hallazgos: este y el
+  // apagón. Antes vivía junto al apagón; subió al necesitarla el de volumen.
+  const edadHoras = pool.createdAt
+    ? (ahora.getTime() - new Date(pool.createdAt).getTime()) / 3_600_000
+    : null;
+
+  // ---- 1b. Tu salida contra lo que de verdad se movió ----
+  //
+  // La reserva mide PROFUNDIDAD; el volumen mide DEMANDA. Son dos preguntas y
+  // se contestan por separado. En un pool real de la muestra —$4.25M de reserva
+  // y $259k de volumen en 24 h— una salida de $100k es el 2.4 % de la reserva y
+  // el 39 % del día: el hallazgo anterior diría "cabe" y tendría razón, y aun
+  // así no hay con quién.
+  //
+  // `share` es a la vez la fracción del día y los días que tardarías si fueras
+  // el único vendiendo. Es un cociente, no un pronóstico, y por eso lleva
+  // `supuesto` escrito al lado, igual que `impactoNota` en el hallazgo anterior.
+  // El día contra el que se mide es el MENOR entre lo que se movió en 24 h y lo
+  // que implica el ritmo de las últimas 6. Sin eso este hallazgo contradecía a
+  // `se_apago` en la misma pantalla: aquel dice "el volumen de 24 h no te dice
+  // si puedes salir hoy" y este dividía por ese mismo volumen y contestaba
+  // "there is room". Tomar el menor nunca suena más optimista que el presente,
+  // y en un pool estable los dos números casi coinciden, así que no cambia nada
+  // donde no hace falta.
+  //
+  // Se distingue "no vino h6" de "h6 es cero": si no vino, no hay con qué
+  // corregir y se usa el día entero; si es cero, el pool se detuvo y el día
+  // queda en cero, con lo que el hallazgo desaparece. Ahí hablan `se_apago` o
+  // `pool_inactivo`, y eso no es suerte: las tres ventanas cortas que puede
+  // elegir `elegirVentana` (m5, h1, h6) caen todas dentro de las últimas 6
+  // horas, así que con volumen de 6 h en cero ninguna tiene muestra, la ventana
+  // sale null y `pool_inactivo` dispara por el `else if (!ventana)`.
+  // Dividir por cero no se intenta.
+  //
+  // Y por debajo de 24 h de vida el pool no tiene un día: su `volume_usd.h24`
+  // es TODO lo que lleva movido. El cociente sigue siendo verdad —de hecho es
+  // el más duro de los dos, porque el denominador es la vida entera del pool—
+  // pero llamarlo "a day" sería mentira. Así que lo que cambia es la frase, no
+  // el número: dice "since it opened". Y en esa rama no existe el "There is
+  // room": tranquilizar con tres horas de datos es el mismo error que ya
+  // cometí una vez contra `se_apago`.
+  //
+  // El `min` se queda a TODA edad, y eso es deliberado. Solo puede BAJAR el
+  // denominador, así que nunca suena más optimista que el presente y no hay
+  // estallido de lanzamiento que extrapolar hacia arriba; por debajo de 6 h de
+  // vida h6 es h24 y la regla queda inerte sola. Quitarlo en los pools jóvenes
+  // creaba un salto por reloj: el mismo pool (h24 $2 M, h6 $900, salida
+  // $1.000) daba info a las 20 h y atención a las 25, sin que cambiara un solo
+  // dato de la cadena. Es la misma línea que ya traza `detectarApagon`: su
+  // rama de alarma es ciega a la edad porque es un hecho absoluto, y solo la
+  // de atención, que sí compara contra el día, exige `edadMinimaHoras`.
+  const volumen24 = Number(pool.volumeUsd?.h24 ?? 0);
+  const crudo6 = pool.volumeUsd?.h6;
+  const ritmo6 = crudo6 === undefined || crudo6 === null ? null : Number(crudo6) * 4;
+  const volumenDia = ritmo6 === null ? volumen24 : Math.min(volumen24, ritmo6);
+  const porRitmo = ritmo6 !== null && ritmo6 < volumen24;
+  const desdeQueAbrio = edadHoras !== null && edadHoras < UMBRALES.apagon.edadMinimaHoras;
+  // Cuando el denominador ES la vida entera del pool, la frase lo nombra así.
+  // Si manda el ritmo de 6 h, el denominador es un día proyectado aunque el
+  // pool no haya vivido uno, y entonces la frase sigue hablando de día: lo que
+  // cambia es que el otro número se presenta como "lo que lleva movido".
+  const vidaEntera = desdeQueAbrio && !porRitmo;
+  if (posicionUsd && volumenDia > 0) {
+    const share = posicionUsd / volumenDia;
+    const u = UMBRALES.salidaVsVolumen;
+    const level = share >= u.alarma ? "alarma" : share >= u.atencion ? "atencion" : "info";
+    // Si la frase cita la edad, `pool_created_at` es una fuente del hallazgo.
+    const campos = porRitmo ? ["volume_usd.h6", "volume_usd.h24"] : ["volume_usd.h24"];
+    if (desdeQueAbrio) campos.push("pool_created_at");
+    hallazgos.push({
+      id: "salida_vs_volumen",
+      level,
+      titular: vidaEntera
+        ? share >= 1
+          ? "Your exit is more than this pool has traded since it opened."
+          : `Your exit is ${pct(share)} of everything this pool has traded since it opened.`
+        : share >= 1
+          ? "Your exit is more than this pool trades in a day."
+          : level === "info" && !desdeQueAbrio
+            ? `Your exit is ${pct(share)} of a day's trading. There is room.`
+            : `Your exit is ${pct(share)} of everything this pool trades in a day.`,
+      detalle: porRitmo
+        ? desdeQueAbrio
+          ? `You want ${usd(posicionUsd)} out of a pool trading at ${usd(volumenDia)} a day — the pace of the last 6 hours, not the ${usd(volumen24)} it has traded since it opened ${vivido(edadHoras)} ago.`
+          : `You want ${usd(posicionUsd)} out of a pool trading at ${usd(volumenDia)} a day — the pace of the last 6 hours, not the ${usd(volumen24)} of the last 24.`
+        : desdeQueAbrio
+          ? `You want ${usd(posicionUsd)} out of a pool that has traded ${usd(volumenDia)} since it opened ${vivido(edadHoras)} ago. Less than a day old: there is no full day to compare it against.`
+          : `You want ${usd(posicionUsd)} out of a pool that moved ${usd(volumenDia)} in 24 hours.`,
+      valor: share,
+      umbral: u,
+      datos: { posicionUsd, volumenDia, volumen24, porRitmo, desdeQueAbrio, edadHoras, share },
+      supuesto: vidaEntera
+        ? "A ratio over everything the pool has traded, not a day: it assumes you are the only one selling."
+        : "A ratio, not a forecast: it assumes you are the only one selling and that the pace holds.",
+      fuente: FUENTE.poolsMulti(campos),
     });
   }
 
@@ -172,9 +322,6 @@ export function lecturaDeSalida(pool, opciones = {}) {
   // 1 comprador y 0 vendedores en 5 minutos daría "0% vendiendo", que suena
   // tranquilizador y no dice nada. Así que se exige muestra mínima y, si la
   // ventana corta es muy delgada, se usa una más larga.
-  const edadHoras = pool.createdAt
-    ? (ahora.getTime() - new Date(pool.createdAt).getTime()) / 3_600_000
-    : null;
   const ventana = elegirVentana(pool.transactions);
   const apagon = detectarApagon(pool.transactions, edadHoras);
   if (apagon) {
@@ -185,12 +332,12 @@ export function lecturaDeSalida(pool, opciones = {}) {
       level: apagon.nivel,
       titular:
         apagon.nivel === "alarma"
-          ? `Este pool se apagó: ${apagon.operaciones24.toLocaleString("es-PE")} operaciones en 24 horas y ${apagon.operaciones6} en las últimas 6.`
-          : `El movimiento está cayendo: ${apagon.operaciones6.toLocaleString("es-PE")} operaciones en 6 horas, contra las ${Math.round(apagon.esperadas6).toLocaleString("es-PE")} que marcaría el ritmo del día.`,
+          ? `This pool went quiet: ${miles(apagon.operaciones24)} trades in 24 hours and ${miles(apagon.operaciones6)} in the last 6.`
+          : `Activity is falling: ${miles(apagon.operaciones6)} trades in 6 hours against the ${miles(Math.round(apagon.esperadas6))} the day's pace implies.`,
       detalle:
         apagon.nivel === "alarma"
-          ? `Al ritmo del día habría unas ${Math.round(apagon.esperadas6).toLocaleString("es-PE")} en 6 horas. Hubo ${apagon.operaciones6}. El volumen de 24 horas que ves ya no dice nada de si puedes salir hoy.`
-          : "Sigue operándose, pero más lento que hace unas horas. El volumen de 24 horas te va a sonar mejor de lo que está.",
+          ? `The day's pace implies about ${miles(Math.round(apagon.esperadas6))} in 6 hours. There were ${miles(apagon.operaciones6)}. The 24-hour volume you see says nothing about whether you can get out today.`
+          : "It still trades, just slower than a few hours ago. The 24-hour volume will sound better than it is.",
       valor: apagon.ritmo,
       umbral: UMBRALES.apagon,
       datos: {
@@ -213,10 +360,10 @@ export function lecturaDeSalida(pool, opciones = {}) {
       level: "atencion",
       titular:
         u24 === 0
-          ? "Nadie operó este pool en 24 horas."
-          : `Solo ${u24} billeteras operaron este pool en 24 horas.`,
+          ? "Nobody traded this pool in 24 hours."
+          : `Only ${miles(u24)} wallets traded this pool in 24 hours.`,
       detalle:
-        "Un pool que casi no se mueve es un pool del que cuesta salir: no hay quien te compre.",
+        "A pool that barely moves is a pool that is hard to leave: there is nobody to buy from you.",
       valor: u24,
       datos: { participantes24: u24 },
       fuente: FUENTE.poolsMulti(["transactions.h24.unique_traders"]),
@@ -238,11 +385,11 @@ export function lecturaDeSalida(pool, opciones = {}) {
       level,
       titular:
         level === "info"
-          ? `Vendedores y compradores parejos: ${pct(corto)} vendiendo.`
+          ? `Sellers and buyers are even: ${pct(corto)} selling.`
           : salto >= u.saltoMinimo
-            ? `Los vendedores pasaron de ${pct(largo)} a ${pct(corto)} en los últimos minutos.`
-            : `${pct(corto)} de los que se mueven están vendiendo.`,
-      detalle: `En ${nombreCorto}: ${datosCorto.sellers} vendedores únicos contra ${datosCorto.buyers} compradores. En ${nombreLargo}: ${datosLargo.sellers} contra ${datosLargo.buyers}.`,
+            ? `Sellers went from ${pct(largo)} to ${pct(corto)} in the last few minutes.`
+            : `${pct(corto)} of those moving are selling.`,
+      detalle: `Over ${nombreCorto}: ${miles(datosCorto.sellers)} unique sellers against ${miles(datosCorto.buyers)} buyers. Over ${nombreLargo}: ${miles(datosLargo.sellers)} against ${miles(datosLargo.buyers)}.`,
       valor: corto,
       valorBase: largo,
       umbral: u,
@@ -274,14 +421,12 @@ export function lecturaDeSalida(pool, opciones = {}) {
       level,
       titular:
         horas < 1
-          ? `El pool nació hace ${Math.round(horas * 60)} minutos.`
-          : horas < 48
-            ? `El pool tiene ${Math.round(horas)} horas.`
-            : `El pool tiene ${Math.round(horas / 24)} días.`,
+          ? `The pool was born ${vivido(horas)} ago.`
+          : `The pool is ${vivido(horas)} old.`,
       detalle:
         level === "atencion"
-          ? "Un pool de menos de un día no tiene historia con la que compararlo."
-          : "Hay historia suficiente para comparar.",
+          ? "A pool under a day old has no history to compare it against."
+          : "There is enough history to compare.",
       valor: horas,
       umbral: UMBRALES.edadHoras,
       datos: { horas, creadoEn: pool.createdAt },
@@ -296,12 +441,12 @@ export function lecturaDeSalida(pool, opciones = {}) {
       razon: eventos.unavailable,
       explicacion:
         eventos.unavailable === "dex_no_cubierto"
-          ? `Los eventos de liquidez solo existen para PumpSwap y Meteora DAMM v2. Este pool está en ${pool.dex ?? "otro DEX"}, así que no podemos mostrar quién retiró ni cuándo.`
+          ? `Liquidity events only exist for PumpSwap and Meteora DAMM v2. This pool is on ${pool.dex ?? "another DEX"}, so we cannot show who removed liquidity or when.`
           : eventos.unavailable === "sin_llave"
-            ? "Hace falta una llave de plan Analyst para leer los eventos de liquidez."
+            ? "Reading liquidity events needs an Analyst-plan key."
             : eventos.unavailable === "no_en_lote"
-              ? "En la vigilancia de varios pools no se piden los eventos de liquidez: son una llamada por pool. Abre el pool y se miran."
-              : "La llave fue rechazada al pedir los eventos de liquidez.",
+              ? "Watching several pools does not request liquidity events: they are one call per pool. Open the pool to check them."
+              : "The key was rejected when asking for liquidity events.",
     });
   } else if (eventos?.events?.length) {
     const desde = ahora.getTime() - 24 * 3_600_000;
@@ -320,10 +465,10 @@ export function lecturaDeSalida(pool, opciones = {}) {
       hallazgos.push({
         id: "liquidez_retirada",
         level,
-        titular: `Se retiraron ${usd(neto)} netos de liquidez en 24 horas.`,
+        titular: `${usd(neto)} of liquidity was removed, net, in 24 hours.`,
         detalle: mayor
-          ? `El retiro más grande fue de ${usd(mayor.usd)}, hecho por ${mayor.from.slice(0, 4)}…${mayor.from.slice(-4)}.`
-          : `Retirado ${usd(retirado)}, agregado ${usd(agregado)}.`,
+          ? `The largest removal was ${usd(mayor.usd)}, by ${mayor.from.slice(0, 4)}…${mayor.from.slice(-4)}.`
+          : `Removed ${usd(retirado)}, added ${usd(agregado)}.`,
         valor: share,
         umbral: u,
         datos: {
@@ -355,8 +500,8 @@ export function lecturaDeSalida(pool, opciones = {}) {
       hallazgos.push({
         id: "mismo_que_puso_retiro",
         level: "alarma",
-        titular: "La misma billetera que puso la liquidez la retiró.",
-        detalle: `${salida.from.slice(0, 4)}…${salida.from.slice(-4)} sacó ${usd(salida.usd)} el ${new Date(salida.at).toISOString().slice(0, 16).replace("T", " ")} UTC. Es ${pct((salida.usd ?? 0) / (pool.reserveUsd || 1))} de lo que el pool tiene hoy.`,
+        titular: "The same wallet that added the liquidity took it out.",
+        detalle: `${salida.from.slice(0, 4)}…${salida.from.slice(-4)} took out ${usd(salida.usd)} on ${new Date(salida.at).toISOString().slice(0, 16).replace("T", " ")} UTC. That is ${pct((salida.usd ?? 0) / (pool.reserveUsd || 1))} of what the pool holds today.`,
         valor: salida.usd,
         datos: {
           usd: salida.usd,
@@ -377,26 +522,24 @@ export function lecturaDeSalida(pool, opciones = {}) {
       razon: holders.unavailable,
       explicacion:
         holders.unavailable === "sin_llave"
-          ? "Hace falta una llave de plan Analyst para leer los mayores holders."
+          ? "Reading the top holders needs an Analyst-plan key."
           : holders.unavailable === "no_en_lote"
-            ? "En la vigilancia de varios pools no se pide la concentración: es una llamada por pool. Abre el pool y se mira."
-            : "No hay datos de holders para este token.",
+            ? "Watching several pools does not request concentration: it is one call per pool. Open the pool to check it."
+            : "There is no holder data for this token.",
     });
   } else if (holders?.holders?.length) {
-    const top10 = holders.holders
-      .slice(0, 10)
-      .reduce((s, h) => s + (Number(h.percentage ?? h.percentage_of_supply ?? 0) || 0), 0) / 100;
-    if (top10 > 0) {
+    const top10 = top10De(holders);
+    if (top10 !== null) {
       const u = UMBRALES.concentracion;
       const level = top10 >= u.alarma ? "alarma" : top10 >= u.atencion ? "atencion" : "info";
       hallazgos.push({
         id: "concentracion",
         level,
-        titular: `Las 10 billeteras más grandes tienen ${pct(top10)} del suministro.`,
+        titular: `The 10 largest wallets hold ${pct(top10)} of the supply.`,
         detalle:
           level === "info"
-            ? "El suministro está repartido."
-            : "Si una de ellas vende, sales detrás de ella.",
+            ? "The supply is spread out."
+            : "If one of them sells, you are leaving behind it.",
         valor: top10,
         umbral: u,
         datos: { top10, cuantos: Math.min(10, holders.holders.length) },
@@ -424,7 +567,7 @@ export function lecturaDeSalida(pool, opciones = {}) {
       baseToken: pool.baseToken,
     },
     nivel,
-    titular: peor?.titular ?? "No hay datos suficientes para leer la salida.",
+    titular: peor?.titular ?? "Not enough data to read the exit.",
     hallazgos,
     faltantes,
     medidoEn: ahora.toISOString(),
@@ -468,7 +611,7 @@ function detectarApagon(transactions, edadHoras) {
 // Participantes únicos mínimos para que el porcentaje de vendedores signifique algo.
 const MUESTRA_MINIMA = 20;
 
-const ETIQUETA = { m5: "5 minutos", h1: "1 hora", h6: "6 horas", h24: "24 horas" };
+const ETIQUETA = { m5: "5 minutes", h1: "1 hour", h6: "6 hours", h24: "24 hours" };
 
 /**
  * Elige el par de ventanas más corto que tenga muestra suficiente.

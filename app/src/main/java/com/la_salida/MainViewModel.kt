@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import com.la_salida.datos.Api
 import com.la_salida.datos.LecturaDeSalida
+import com.la_salida.datos.Mensaje
 import com.la_salida.aviso.Memoria
 import com.la_salida.aviso.VigilanteWorker
 import com.la_salida.datos.EstadoVigilado
@@ -31,13 +32,18 @@ import kotlinx.coroutines.launch
 /** Largo de una firma ed25519, en bytes. */
 private const val LARGO_FIRMA = 64
 
+/** La billetera devolvió menos bytes de los que tiene una firma. */
+class FirmaCortaException(val bytes: Int) :
+    IllegalStateException("la billetera devolvio $bytes bytes, no $LARGO_FIRMA")
+
 /** La fuente de lista que no viene del proxy, sino de lo que vigilas. */
 const val FUENTE_VIGILADOS = "vigilados"
 
 data class WalletUiState(
     val address: String? = null,
     val isLoading: Boolean = false,
-    val message: String? = null,
+    /** Un id, no una frase: la frase la escribe Textos.kt con el idioma. */
+    val message: Mensaje? = null,
 )
 
 /** El estado de las lecturas de salida, aparte del estado de la billetera. */
@@ -56,7 +62,8 @@ data class SalidaUiState(
     /** A quién hay que atribuir los datos. La manda el proxy. */
     val atribucion: Atribucion? = null,
     val firmando: Boolean = false,
-    val error: String? = null,
+    /** Un id, no una frase: la frase la escribe Textos.kt con el idioma. */
+    val error: Mensaje? = null,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -159,9 +166,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
         } catch (e: Exception) {
-            _salida.update {
-                it.copy(cargandoLista = false, error = e.message ?: "No se pudo hablar con el proxy.")
-            }
+            _salida.update { it.copy(cargandoLista = false, error = aMensaje(e)) }
         }
     }
 
@@ -176,7 +181,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun abrirToken(token: String) = viewModelScope.launch {
         val limpio = token.trim()
         if (limpio.length < 32) {
-            _salida.update { it.copy(error = "Esa no parece una dirección de token de Solana.") }
+            _salida.update { it.copy(error = Mensaje("token_corto")) }
             return@launch
         }
         _salida.update {
@@ -198,7 +203,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     cargandoLectura = false,
                     poolAbierto = null,
-                    error = e.message ?: "No se pudo leer ese token.",
+                    error = aMensaje(e),
                 )
             }
         }
@@ -213,7 +218,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _salida.update { it.copy(lectura = lectura, cargandoLectura = false) }
         } catch (e: Exception) {
             _salida.update {
-                it.copy(cargandoLectura = false, error = e.message ?: "No se pudo leer el pool.")
+                it.copy(cargandoLectura = false, error = aMensaje(e))
             }
         }
     }
@@ -251,7 +256,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val direccion = _uiState.value.address
         val pools = _salida.value.vigilados
         if (direccion == null || pools.isEmpty()) {
-            _salida.update { it.copy(error = "Conecta la billetera y marca al menos un pool.") }
+            _salida.update { it.copy(error = Mensaje("sin_billetera_o_pools")) }
             return@launch
         }
         _salida.update { it.copy(firmando = true, error = null) }
@@ -265,9 +270,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 .signMessages(host, listOf(direccion), listOf(mensaje.encodeToByteArray()))
                 .single()
             if (firmado.size < LARGO_FIRMA) {
-                throw IllegalStateException(
-                    "La billetera devolvio ${firmado.size} bytes; una firma tiene $LARGO_FIRMA.",
-                )
+                // Con su propio id: es lo único que distingue "la billetera
+                // contestó algo raro" de "el proxy dijo que no".
+                throw FirmaCortaException(firmado.size)
             }
             val firma = firmado.copyOfRange(firmado.size - LARGO_FIRMA, firmado.size)
             val guardados = api.guardarWatchlist(
@@ -290,11 +295,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             VigilanteWorker.revisarAhora(getApplication())
 
             _salida.update { it.copy(vigilados = guardados, firmando = false) }
-            _uiState.update { it.copy(message = "Watchlist firmada: ${guardados.size} pools.") }
+            _uiState.update {
+                it.copy(message = Mensaje("watchlist_firmada", numero = guardados.size))
+            }
         } catch (e: SeekerConnectException) {
-            _salida.update { it.copy(firmando = false, error = "La firma falló: ${e.code}") }
+            _salida.update {
+                it.copy(firmando = false, error = Mensaje("firma_rechazada", detalle = "${e.code}"))
+            }
         } catch (e: Exception) {
-            _salida.update { it.copy(firmando = false, error = e.message ?: "No se pudo registrar.") }
+            _salida.update { it.copy(firmando = false, error = aMensaje(e)) }
         }
     }
 
@@ -328,39 +337,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val memoria = Memoria(getApplication())
         if (memoria.pools.isEmpty()) {
             _salida.update {
-                it.copy(error = "Primero firma la watchlist: es lo que dice qué vigilar.")
+                it.copy(error = Mensaje("sin_watchlist"))
             }
             return
         }
         VigilanteWorker.revisarAhora(getApplication())
-        _uiState.update { it.copy(message = "Revisando ${memoria.pools.size} pools…") }
+        _uiState.update { it.copy(message = Mensaje("revisando", numero = memoria.pools.size)) }
     }
 
     fun connect(host: ComponentActivity) = host.lifecycleScope.launch {
         perform { seekerConnect.connect(host); null }
     }
 
-    fun signMessage(host: ComponentActivity, message: String) = host.lifecycleScope.launch {
-        perform {
-            val address = checkNotNull(_uiState.value.address)
-            val signature = seekerConnect.signMessages(host, listOf(address), listOf(message.encodeToByteArray())).single()
-            "Signature: ${Base58.encodeToString(signature)}"
-        }
-    }
-
     fun disconnect() = viewModelScope.launch {
         perform { seekerConnect.disconnect(); null }
     }
 
-    private suspend fun perform(action: suspend () -> String?) {
+    private suspend fun perform(action: suspend () -> Mensaje?) {
         _uiState.update { it.copy(isLoading = true, message = null) }
         try {
             val message = action()
             _uiState.update { it.copy(message = message) }
         } catch (e: SeekerConnectException) {
-            _uiState.update { it.copy(message = "Failed: ${e.code}") }
+            _uiState.update { it.copy(message = Mensaje("fallo_billetera", detalle = "${e.code}")) }
         } finally {
             _uiState.update { it.copy(isLoading = false) }
         }
+    }
+
+    /**
+     * De una excepción al id con el que se habla de ella.
+     *
+     * El `message` de la excepción NO se enseña nunca: si viene del proxy está
+     * en el idioma del servidor, y si viene de la JVM está en el del sistema de
+     * la JVM. Un fallo del proxy ya trae su id; cualquier otra cosa —sin red,
+     * DNS, un timeout— es "no se pudo hablar con el proxy", que además es lo
+     * que la persona puede hacer algo al respecto.
+     */
+    private fun aMensaje(e: Throwable): Mensaje = when (e) {
+        is Api.ApiException -> Mensaje(e.idError)
+        is FirmaCortaException -> Mensaje("firma_corta", numero = e.bytes)
+        else -> Mensaje("sin_conexion")
     }
 }
