@@ -1,0 +1,1 @@
+La Salida is a native Android app for Seeker. It opens on the pools trending on Solana right now, and it has already read every one. A few rows are flagged, most are not: the list decides before you touch anything. Open one and it tells you what it found, in plain language.

@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en" data-resolution="landscape">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, height=1080" />
+<!-- GENERADO POR construir.mjs. No editar a mano. -->
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<script src="motor.js"></script>
+<style>
+@font-face{font-family:'Archivo';src:url('fonts/archivo-latin-400-normal.woff2') format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:'Archivo';src:url('fonts/archivo-latin-600-normal.woff2') format('woff2');font-weight:600;font-display:block}
+@font-face{font-family:'Archivo';src:url('fonts/archivo-latin-700-normal.woff2') format('woff2');font-weight:700;font-display:block}
+@font-face{font-family:'JetBrains Mono';src:url('fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');font-weight:400;font-display:block}
+@font-face{font-family:'JetBrains Mono';src:url('fonts/jetbrains-mono-latin-700-normal.woff2') format('woff2');font-weight:700;font-display:block}
+
+/* Los colores salen de design.md, que a su vez los toma de theme/Color.kt. */
+:root{
+  --bg:#14110F; --sup:#1E1A18; --sup2:#2A2522; --line:#4A4744;
+  --ink:#EDE8E4; --mute:#B5ADA7; --accion:#D8CFC8;
+  --alarma:#EF8B80; --atencion:#E8B14C; --apagado:#B5ADA7; --tenue2:#8A8480;
+  --mf-panel:#1E1A18;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
+#root{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--bg);
+      color:var(--ink);font-family:'Archivo',sans-serif;-webkit-font-smoothing:antialiased}
+.mono{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+.mf-scene{background:var(--bg)}
+
+/* --- A · el gancho ------------------------------------------------------ */
+.gancho{display:flex;flex-direction:column;justify-content:center;gap:26px;width:100%;height:100%;padding:0 150px}
+.gancho h1{font-size:118px;font-weight:700;letter-spacing:-.03em;line-height:1.02}
+.gancho p{font-size:60px;font-weight:400;color:var(--mute);letter-spacing:-.01em}
+.firma{position:absolute;left:150px;bottom:86px;font-size:30px;letter-spacing:.2em;color:var(--tenue2)}
+
+/* --- huecos de grabación ------------------------------------------------ */
+.hueco{position:absolute;left:150px;top:72px;width:440px;height:936px}
+.hueco-marco{width:100%;height:100%;border:3px dashed var(--line);border-radius:26px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:40px;
+  background:repeating-linear-gradient(45deg,#1A1614 0 22px,#14110F 22px 44px)}
+.hueco-tag{font-size:26px;letter-spacing:.3em;color:var(--tenue2)}
+.hueco-toma{font-size:52px;font-weight:700;color:var(--mute)}
+.hueco-que{font-size:27px;line-height:1.45;color:var(--tenue2);text-align:center}
+
+/* --- columna de rótulo junto a la grabación ----------------------------- */
+.col{position:absolute;left:700px;top:0;width:1070px;height:1080px;
+     display:flex;flex-direction:column;justify-content:center;gap:34px;padding-right:70px}
+.col .rot{font-size:56px;font-weight:600;line-height:1.24;letter-spacing:-.015em}
+.col .sub{font-size:38px;line-height:1.4;color:var(--mute)}
+
+/* --- C · de dónde sale cada cifra --------------------------------------- */
+.cab{position:absolute;left:150px;top:80px;display:flex;flex-direction:column;gap:12px}
+.cab h2{font-size:64px;font-weight:700;letter-spacing:-.02em}
+.cab .pool{font-size:30px;color:var(--mute)}
+.fichas{position:absolute;left:150px;top:230px;width:1620px;display:flex;flex-direction:column;gap:20px}
+.ficha{background:var(--sup);border:1px solid var(--line);border-radius:18px;padding:20px 34px;
+       display:flex;flex-direction:column;gap:10px}
+.ficha-cab{display:flex;align-items:center;gap:14px}
+.pip{width:15px;height:15px;border-radius:50%;flex:none}
+.nivel{font-size:25px;font-weight:700;letter-spacing:.22em}
+.ficha-dice{font-size:40px;font-weight:600;letter-spacing:-.015em;line-height:1.2}
+.ficha-src{display:flex;flex-direction:column;gap:7px;padding-top:6px;border-top:1px solid var(--line)}
+.ruta{font-size:25px;color:var(--mute)}
+.campos{font-size:23px;color:var(--tenue2)}
+.pie{position:absolute;left:150px;bottom:76px;right:150px;display:flex;justify-content:space-between;
+     align-items:flex-end;gap:40px}
+.pie .falta{font-size:27px;color:var(--mute);max-width:1150px;line-height:1.35}
+.atrib{font-size:26px;color:var(--mute);text-align:right;flex:none}
+
+/* --- F · los límites ---------------------------------------------------- */
+.lim{display:flex;flex-direction:column;justify-content:center;gap:40px;width:100%;height:100%;padding:0 150px}
+.lim h2{font-size:58px;font-weight:600;letter-spacing:-.02em;line-height:1.22}
+.lim .nota{font-size:36px;color:var(--mute);line-height:1.4}
+.nos{display:flex;gap:22px;flex-wrap:wrap}
+.no{border:1px solid var(--line);border-radius:999px;padding:16px 38px;font-size:40px;font-weight:600;color:var(--mute)}
+
+/* --- G · la terminal ---------------------------------------------------- */
+.term{position:absolute;left:150px;top:214px;width:1620px;height:512px;background:var(--sup);
+      border:1px solid var(--line);border-radius:20px;padding:46px 52px;display:flex;flex-direction:column;gap:12px}
+.term .l{font-size:32px;line-height:1.55;white-space:pre}
+.term .p{color:var(--atencion)}
+.term .o{color:var(--mute)}
+.term .c{color:var(--ink)}
+.termcap{position:absolute;left:150px;bottom:92px;font-size:44px;font-weight:600}
+
+/* --- H · cierre --------------------------------------------------------- */
+.fin{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;width:100%;height:100%}
+.fin h2{font-size:132px;font-weight:700;letter-spacing:-.035em}
+.fin .donde{font-size:40px;color:var(--mute)}
+.fin .apk{font-size:34px;color:var(--mute)}
+.fin .atrib-fin{position:absolute;bottom:76px;font-size:28px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="175"
+     data-width="1920" data-height="1080" data-spring="firme" data-layout-allow-overflow>
+
+  <!-- A · 0–9 · el gancho, sobre la grabación -->
+  <section class="mf-scene" data-in="0" data-out="9">
+    
+      <div class="hueco">
+        <div class="hueco-marco">
+          <span class="hueco-tag mono" data-leer="no">PHONE CAPTURE</span>
+          <span class="hueco-toma mono" data-leer="no">shot 1</span>
+          <span class="hueco-que" data-leer="no">the live list, scrolling</span>
+        </div>
+      </div>
+    <div class="col">
+      <div class="gancho" style="padding:0">
+        <h1 data-in="0.8">Can I get out of this token?</h1>
+        <p data-in="2.8">And what does leaving cost me?</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- B · 9–35 · la lista viva -->
+  <section class="mf-scene" data-in="9" data-out="35">
+    
+      <div class="hueco">
+        <div class="hueco-marco">
+          <span class="hueco-tag mono" data-leer="no">PHONE CAPTURE</span>
+          <span class="hueco-toma mono" data-leer="no">shots 1–2</span>
+          <span class="hueco-que" data-leer="no">the list discriminates, then one pool opens</span>
+        </div>
+      </div>
+    <div class="col">
+      <p class="rot" data-in="11">No score out of 100. Named findings, each with its source.</p>
+    </div>
+  </section>
+
+  <!-- C · 35–60 · de dónde sale cada cifra -->
+  <section class="mf-scene" data-in="35" data-out="60">
+    <div class="cab">
+      <h2 data-in="35.5">Where each number comes from</h2>
+      <span class="pool mono" data-in="36" data-leer="no">ZEC / SOL · orca</span>
+    </div>
+    <div class="fichas">
+        <div class="ficha" data-in="37" data-out="60">
+          <div class="ficha-cab">
+            <span class="pip" style="background:var(--alarma)"></span>
+            <span class="mono nivel" style="color:var(--alarma)" data-leer="no">ALARM</span>
+          </div>
+          <p class="ficha-dice">Sellers went from 52.9% to 89.8% over 5 minutes.</p>
+          <div class="ficha-src">
+            <span class="mono ruta" data-leer="no">/networks/{network}/pools/multi/{addresses}</span>
+            <span class="mono campos" data-leer="no">transactions.m5.buyers  ·  transactions.m5.sellers  ·  transactions.h6.buyers  ·  transactions.h6.sellers</span>
+          </div>
+        </div>
+        <div class="ficha" data-in="42.5" data-out="60">
+          <div class="ficha-cab">
+            <span class="pip" style="background:var(--apagado)"></span>
+            <span class="mono nivel" style="color:var(--apagado)" data-leer="no">INFO</span>
+          </div>
+          <p class="ficha-dice">The pool holds $2.80M.</p>
+          <div class="ficha-src">
+            <span class="mono ruta" data-leer="no">/networks/{network}/pools/multi/{addresses}</span>
+            <span class="mono campos" data-leer="no">reserve_in_usd</span>
+          </div>
+        </div>
+        <div class="ficha" data-in="48" data-out="60">
+          <div class="ficha-cab">
+            <span class="pip" style="background:var(--apagado)"></span>
+            <span class="mono nivel" style="color:var(--apagado)" data-leer="no">INFO</span>
+          </div>
+          <p class="ficha-dice">The pool is 213 days old.</p>
+          <div class="ficha-src">
+            <span class="mono ruta" data-leer="no">/networks/{network}/pools/multi/{addresses}</span>
+            <span class="mono campos" data-leer="no">pool_created_at</span>
+          </div>
+        </div></div>
+    <div class="pie">
+      <p class="falta" data-in="54">Two more findings need an Analyst key: liquidity was pulled, holdings are concentrated.</p>
+      <span class="atrib mono" data-in="37" data-leer="no">On-chain data provided by GeckoTerminal<br>2026-12-07 18:10 UTC</span>
+    </div>
+  </section>
+
+  <!-- D · 60–94 · el flujo de billetera, que es el requisito -->
+  <section class="mf-scene" data-in="60" data-out="94">
+    
+      <div class="hueco">
+        <div class="hueco-marco">
+          <span class="hueco-tag mono" data-leer="no">PHONE CAPTURE</span>
+          <span class="hueco-toma mono" data-leer="no">shots 3–4</span>
+          <span class="hueco-que" data-leer="no">Seeker Connect, then signing the watchlist</span>
+        </div>
+      </div>
+    <div class="col">
+      <p class="rot" data-in="63">The wallet is empty. Nothing moves.</p>
+      <p class="sub" data-in="66">The server builds the message, the phone signs it, and the server
+         checks it against the key that signed. What it keeps is a public key and the pools it
+         watches.</p>
+    </div>
+  </section>
+
+  <!-- E · 94–124 · el aviso -->
+  <section class="mf-scene" data-in="94" data-out="124">
+    
+      <div class="hueco">
+        <div class="hueco-marco">
+          <span class="hueco-tag mono" data-leer="no">PHONE CAPTURE</span>
+          <span class="hueco-toma mono" data-leer="no">shots 5–6</span>
+          <span class="hueco-que" data-leer="no">the alert arrives, and opens the pool</span>
+        </div>
+      </div>
+    <div class="col">
+      <p class="rot" data-in="96">Signing starts the watch. The first check runs immediately.</p>
+      <p class="sub" data-in="108">After that, about every 30 minutes — Android decides exactly when —
+         and it only speaks up when something got worse. What it already told you, it does not
+         repeat.</p>
+    </div>
+  </section>
+
+  <!-- F · 124–148 · los límites, de frente -->
+  <section class="mf-scene" data-in="124" data-out="148">
+    <div class="lim">
+      <h2 data-in="125.5">Liquidity events exist for PumpSwap and Meteora DAMM v2 only.</h2>
+      <p class="nota" data-in="129">That is the API's limit, not a shortcut: 15 of today's
+         20 trending Solana pools are on a DEX it covers. The app says so on the pool
+         it cannot read, instead of leaving a gap.</p>
+      <div class="nos">
+        <span class="no" data-in="136">No swap</span>
+        <span class="no" data-in="136.6">No custody</span>
+        <span class="no" data-in="137.2">No advice</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- G · 148–166 · se corre desde el README -->
+  <section class="mf-scene" data-in="148" data-out="166">
+    <div class="term">
+      <div class="l mono" data-in="149"><span class="p">$</span> <span class="c">git clone https://github.com/odiseo159-beep/la-salida</span></div>
+      <div class="l mono" data-in="150.6"><span class="p">$</span> <span class="c">cd la-salida/proxy &amp;&amp; node src/server.js</span></div>
+      <div class="l mono o" data-in="151.04999999999998" data-leer="no">La Salida proxy listening on 0.0.0.0:8787</div>
+      <div class="l mono o" data-in="151.49999999999997" data-leer="no">data source: geckoterminal_publica</div>
+      <div class="l mono o" data-in="151.94999999999996" data-leer="no">Analyst key: no (public data mode)</div>
+      <div class="l mono o" data-in="152.39999999999995" data-leer="no">[poller] off (POLLER_MINUTOS is not set)</div>
+      <div class="l mono" data-in="153.89999999999995"><span class="p">$</span> <span class="c">curl localhost:8787/v1/lista</span></div>
+      <div class="l mono o" data-in="155.19999999999996" data-leer="no">{"fuente":"trending","pools":[{"pool":{"address":"2SsqUyn6b56CVFYPuntD7Yjz ...</div></div>
+    <p class="termcap" data-in="159">Clone it. Two commands. No npm install.</p>
+  </section>
+
+  <!-- H · 166–175 · cierre -->
+  <section class="mf-scene" data-in="166" data-out="175">
+    <div class="fin">
+      <h2 data-in="166.8">La Salida</h2>
+      <p class="donde mono" data-in="167.6" data-leer="no">github.com/odiseo159-beep/la-salida</p>
+      <p class="apk" data-in="168.4">Installable APK in Releases</p>
+      <span class="atrib-fin mono" data-in="168.4" data-leer="no">On-chain data provided by GeckoTerminal</span>
+    </div>
+  </section>
+</div>
+<script>
+window.__timelines = window.__timelines || {};
+window.__timelines["main"] = MF.run({ id: "main" });
+</script>
+</body>
+</html>

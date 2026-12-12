@@ -1,0 +1,1 @@
+One limit, up front: liquidity events exist for PumpSwap and Meteora DAMM v2 only. That is the API's boundary, not a shortcut, and today it covers 15 of the 20 trending pools. Where it cannot read, the app says so. It never swaps, never holds your keys, and never tells you what to do.

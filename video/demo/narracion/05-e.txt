@@ -1,0 +1,1 @@
+Signing is what starts the watch, so the first check runs straight away. There it is. Tap the notification and the app opens on that pool. After this it checks about every thirty minutes in the background, and it only speaks up when something got worse. What it has already told you, it does not repeat.

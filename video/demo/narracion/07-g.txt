@@ -1,0 +1,1 @@
+It runs from the README. Clone it, start the proxy with Node, with no install step and no dependencies, and it answers. The API key lives on the server. Nothing is bundled into the APK.
