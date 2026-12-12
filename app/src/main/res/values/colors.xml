@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- El mismo Fondo de Color.kt. Lo necesita el tema de la ventana, que se pinta
+         antes de que Compose dibuje nada. -->
+    <color name="fondo">#FF14110F</color>
+</resources>

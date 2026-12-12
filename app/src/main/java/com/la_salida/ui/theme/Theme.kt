@@ -1,58 +1,44 @@
 package com.la_salida.ui.theme
 
-import android.app.Activity
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+/**
+ * Un esquema oscuro fijo. Ni claro, ni dinámico.
+ *
+ * `dynamicColor` venía encendido del template: en Android 12+ la app habría tomado los colores
+ * del fondo de pantalla de cada teléfono. Para una app que dice "esto es una alarma y esto no",
+ * dejar que el acento lo elija el fondo de pantalla es dejar que el significado lo elija el
+ * fondo de pantalla. Y el APK del juez no se vería como el de la demo.
+ *
+ * Oscuro y nada más por la misma razón: un solo aspecto, el mismo en todos lados, con los tres
+ * colores de nivel como lo único saturado en pantalla.
+ */
+private val EsquemaOscuro = darkColorScheme(
+    primary = Accion,
+    onPrimary = SobreAccion,
+    secondary = TextoTenue,
+    onSecondary = SobreAccion,
+    tertiary = Atencion,
+    onTertiary = SobreAccion,
+    background = Fondo,
+    onBackground = Texto,
+    surface = Superficie,
+    onSurface = Texto,
+    surfaceVariant = SuperficieAlta,
+    onSurfaceVariant = TextoTenue,
+    outline = Borde,
+    outlineVariant = Borde,
+    error = Alarma,
+    onError = SobreAccion,
 )
 
 @Composable
-fun LaSalidaTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
+fun LaSalidaTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = EsquemaOscuro,
         typography = Typography,
-        content = content
+        content = content,
     )
 }
