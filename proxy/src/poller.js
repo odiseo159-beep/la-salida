@@ -45,10 +45,13 @@ export async function tomarFotos({ incluirHolders = cg.hasKey } = {}) {
       const foto = fotoDe(pool, en);
 
       if (incluirHolders && pool.baseToken) {
-        const h = await cg.topHolders("solana", pool.baseToken);
+        const h = await cg.mayoresBilleteras("solana", pool.baseToken, pool.poolAddress);
         const top10 = top10De(h);
         if (!h.unavailable && top10 !== null) {
-          foto.top10Pct = top10;
+          // Nombre nuevo a propósito. Las primeras fotos con llave anotaron
+          // `top10Pct` contando al pool como una billetera: mezclarlas con
+          // estas dibujaría una caída de la concentración que nunca ocurrió.
+          foto.top10Billeteras = top10;
         } else if (h.unavailable) {
           foto.top10Falta = h.unavailable;
         }
@@ -117,7 +120,7 @@ export async function fotosDe(poolAddress) {
  * eso, la historia compararía contra la última foto y la frase sonaría a hoy
  * cuando el dato es de anteayer.
  *
- * Sin `top10Pct`: eso necesita otra llamada y una llave, y lo añade quien
+ * Sin `top10Billeteras`: eso necesita otra llamada y una llave, y lo añade quien
  * fotografía, no quien lee.
  */
 export function fotoDe(pool, en) {
@@ -200,7 +203,7 @@ function punto(foto, ahoraMs) {
     // Null, no 0: con nadie operando el porcentaje no significa nada, y un 0
     // se leería como "nadie vende", que es lo contrario de lo que pasa.
     shareVendedores24: mueven > 0 ? Number(h24.s ?? 0) / mueven : null,
-    top10: numero(foto.top10Pct),
+    top10: foto.top10Billeteras === undefined ? null : numero(foto.top10Billeteras),
   };
 }
 
@@ -242,7 +245,7 @@ export function historiaDe(fotos, poolEnVivo, { ahora = new Date(), top10 = null
   // API —cómo se movió la concentración— se quedaría sin presente y sin delta,
   // que es justo para lo que se escribió el poller.
   const ahoraFoto = fotoDe(poolEnVivo, ahora.toISOString());
-  if (top10 !== null) ahoraFoto.top10Pct = top10;
+  if (top10 !== null) ahoraFoto.top10Billeteras = top10;
   puntos.push(punto(ahoraFoto, ahoraMs));
 
   const primero = puntos[0];

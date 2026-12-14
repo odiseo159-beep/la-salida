@@ -403,6 +403,14 @@ object Textos {
             "La llave fue rechazada."
         else
             "The key was rejected."
+        "sin_datos" -> if (idioma == Idioma.ES)
+            "Todavía no hay datos de este token. Suele pasar con los recién creados."
+        else
+            "There is no data for this token yet. That is common with brand new ones."
+        "no_respondio" -> if (idioma == Idioma.ES)
+            "No respondió esta vez. Vuelve a abrir el pool en un momento."
+        else
+            "It did not answer this time. Open the pool again in a moment."
         else -> if (idioma == Idioma.ES) "Sin datos para $id." else "No data for $id."
     }
 
@@ -713,10 +721,12 @@ object Textos {
         val repartido = h.nivel == Nivel.INFO
         return if (i == Idioma.ES) TextoHallazgo(
             "Las 10 billeteras más grandes tienen ${pct(top10)} del suministro.",
-            if (repartido) "El suministro está repartido." else "Si una de ellas vende, sales detrás de ella.",
+            if (repartido) "Sin contar los pools. El suministro está repartido."
+            else "Sin contar los pools. Si una de ellas vende, sales detrás de ella.",
         ) else TextoHallazgo(
             "The 10 largest wallets hold ${pct(top10)} of the supply.",
-            if (repartido) "The supply is spread out." else "If one of them sells, you are leaving behind it.",
+            if (repartido) "Not counting the pools. The supply is spread out."
+            else "Not counting the pools. If one of them sells, you are leaving behind it.",
         )
     }
 

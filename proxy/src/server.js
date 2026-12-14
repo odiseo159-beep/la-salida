@@ -149,7 +149,7 @@ const rutas = {
 
     const [eventos, holders] = await Promise.all([
       cg.liquidityEvents(red, direccion, { desde: Date.now() - 24 * 3600 * 1000 }),
-      pool.baseToken ? cg.topHolders(red, pool.baseToken) : Promise.resolve(null),
+      pool.baseToken ? cg.mayoresBilleteras(red, pool.baseToken, direccion) : Promise.resolve(null),
     ]);
     json(res, 200, {
       ...lecturaDeSalida(pool, { posicionUsd: tamano, eventos, holders }),
@@ -250,7 +250,7 @@ const rutas = {
 
     const [eventos, holders] = await Promise.all([
       cg.liquidityEvents(red, elegido.poolAddress, { desde: Date.now() - 24 * 3600 * 1000 }),
-      cg.topHolders(red, token),
+      cg.mayoresBilleteras(red, token, elegido.poolAddress),
     ]);
     const lectura = lecturaDeSalida(elegido, { posicionUsd: tamano, eventos, holders });
     json(res, 200, {

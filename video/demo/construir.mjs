@@ -128,7 +128,7 @@ const TEXTO = {
   }),
   concentracion: (h) => ({
     titular: `The 10 largest wallets hold ${pct(h.datos.top10 ?? 0)} of the supply.`,
-    detalle: h.level === "info" ? "The supply is spread out." : "If one of them sells, you are leaving behind it.",
+    detalle: h.level === "info" ? "Not counting the pools. The supply is spread out." : "Not counting the pools. If one of them sells, you are leaving behind it.",
   }),
   edad_del_pool(h) {
     const horas = h.datos.horas ?? 0;

@@ -61,8 +61,8 @@ have to guess them.
 | `se_apago` | Did the pool die after the pump? | 6 h trades against the 24 h pace |
 | `presion_de_venta` | Are the people moving selling, and did that change recently? | **unique** buyers and sellers per window |
 | `liquidez_retirada` | Did somebody pull liquidity, how much, and who? | `liquidity_events` |
-| `mismo_que_puso_retiro` | Did the wallet that added the liquidity take it out? | `tx_from_address` of `add` vs `remove` |
-| `concentracion` | How much do the 10 largest wallets hold? | `top_holders` |
+| `mismo_que_puso_retiro` | Did the wallet that added the liquidity take it out in the last 24 h, and not put it back? | `tx_from_address` of `add` vs `remove` |
+| `concentracion` | How much do the 10 largest wallets hold, **not counting the pools themselves**? | `top_holders`, minus the token's pools |
 | `edad_del_pool` | Is there any history to compare against? | `pool_created_at` |
 | `pool_inactivo` | Is anybody on the other side? | unique traders in 24 h |
 
@@ -288,7 +288,7 @@ collapse into "the last 6 hours" and most pools would have nothing to say.
 Two honest limits. `proxy/data/fotos.jsonl` is **gitignored**, so a fresh clone has no
 history at all and every pool says so, explaining how one starts having it — be in the seed,
 or be in a signed watchlist. And the concentration series needs an Analyst key: without one
-the photos carry no `top10Pct`, so that row is absent rather than guessed.
+the photos carry no `top10Billeteras`, so that row is absent rather than guessed.
 
 ### 3. The signed watchlist
 

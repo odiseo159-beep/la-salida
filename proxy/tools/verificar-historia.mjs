@@ -95,13 +95,13 @@ const comprobar = (nombre, condicion, visto) => {
 {
   // Concentración: la razón de ser del poller. Sin el top10 de AHORA no hay
   // delta, y esa serie es la que no existe en ninguna API.
-  const h = historiaDe([foto(40, { top10Pct: 0.62 })], vivo, { top10: 0.81, fotografiando: true });
+  const h = historiaDe([foto(40, { top10Billeteras: 0.62 })], vivo, { top10: 0.81, fotografiando: true });
   comprobar(
     "concentration gets a present point and a delta when the key is there",
     Math.abs((h.cambios.top10?.salto ?? 0) - 0.19) < 1e-9,
     JSON.stringify(h.cambios.top10),
   );
-  const sinLlave = historiaDe([foto(40, { top10Pct: 0.62 })], vivo, { fotografiando: true });
+  const sinLlave = historiaDe([foto(40, { top10Billeteras: 0.62 })], vivo, { fotografiando: true });
   comprobar(
     "and no delta, instead of a fake one, when there is no key",
     sinLlave.cambios.top10 === undefined && sinLlave.puntos.at(-1).top10 === null,
@@ -198,7 +198,7 @@ const comprobar = (nombre, condicion, visto) => {
 // ---- Los nombres de clave, contra Api.kt ----
 
 const kt = await readFile(API_KT, "utf8");
-const completa = historiaDe([foto(40, { top10Pct: 0.62 })], vivo, { top10: 0.81, fotografiando: true });
+const completa = historiaDe([foto(40, { top10Billeteras: 0.62 })], vivo, { top10: 0.81, fotografiando: true });
 const claves = new Set([
   ...Object.keys(completa),
   ...Object.keys(completa.puntos[0]),

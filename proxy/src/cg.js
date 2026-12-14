@@ -285,7 +285,10 @@ export async function liquidityEvents(
     // El DEX no está cubierto: eso es un hecho sobre el pool, no una falla nuestra.
     if (err.status === 400) return { unavailable: "dex_no_cubierto", events: [] };
     if (err.status === 401) return { unavailable: "llave_rechazada", events: [] };
-    throw err;
+    // Esto es UNA señal de varias: que este endpoint se caiga no puede dejar a
+    // la persona sin el resto de la lectura. Se dice que falta y se sigue.
+    console.error(`[liquidityEvents] ${poolAddress}: ${err.message}`);
+    return { unavailable: "no_respondio", events: [] };
   }
 }
 
@@ -306,20 +309,73 @@ export async function holdersChart(network, tokenAddress, days = 30) {
   }
 }
 
-/** Los mayores holders de un token. Solo el valor de hoy: no hay historia. */
+/**
+ * Las cuentas que guardan los fondos de los pools, no de personas. En estos DEX
+ * la dueña de la bóveda no es el pool sino una autoridad compartida por todos,
+ * así que comparar contra la dirección del pool no alcanza. Comprobadas una por
+ * una en la cadena el 14-dic-2026, leyendo quién custodia el token de un pool
+ * real de cada tipo. PumpSwap, pump.fun, Meteora DLMM y Raydium CLMM no están
+ * aquí porque ahí la dueña sí es la dirección del pool.
+ */
+const AUTORIDADES_DE_DEX = new Set([
+  "5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1", // Raydium AMM v4
+  "GpMZbSM2GgvTKHJirzeGfMFoaZ8UR2X7F4v8vHTvxFbL", // Raydium CPMM
+  "WLHv2UAZm6z4KyaaELi5pjdbJh6RESMva1Rnn8pJVVh", // Raydium LaunchLab
+  "HLnpSz9h2S4hiLQ43rnSD9XkcUThA7B8hQMKmDaiTLcC", // Meteora DAMM v2
+  "FhVo3mqL8PW5pH5U2CN4XE33DokiyZnUwuGpH2hmHLuM", // Meteora DBC
+]);
+
+/** Quita de una lista de holders lo que es un pool y no una billetera. */
+export function soloBilleteras(holders, pools = []) {
+  const fuera = new Set([...AUTORIDADES_DE_DEX, ...pools]);
+  return holders.filter((h) => !fuera.has(h.address));
+}
+
+/**
+ * Los mayores holders SIN los pools.
+ *
+ * Por qué. `top_holders` cuenta al propio pool como un holder más. En un pool
+ * real, el pool guardaba el 86,6 % del suministro y la señal decía "las 10
+ * billeteras más grandes tienen el 99,7 %", en alarma. Era al revés: esos tokens
+ * son lo que hay para comprar, no alguien que te va a vender encima.
+ *
+ * Se quitan también los OTROS pools del token. Si esa segunda llamada falla, se
+ * sigue con el pool que se está mirando, que es el que más pesa.
+ */
+export async function mayoresBilleteras(network, tokenAddress, poolAddress) {
+  const [r, otros] = await Promise.all([
+    topHolders(network, tokenAddress),
+    hasKey
+      ? tokenPools(network, tokenAddress).then((ps) => ps.map((p) => p.poolAddress), () => [])
+      : [],
+  ]);
+  if (r.unavailable) return r;
+  const holders = soloBilleteras(r.holders, [poolAddress, ...otros]);
+  return holders.length ? { holders } : { unavailable: "sin_datos", holders: [] };
+}
+
+/**
+ * Los mayores holders de un token. Solo el valor de hoy: no hay historia.
+ * Se piden 40, el máximo en Solana, y no los 10 que vienen por defecto: al
+ * quitar los pools tienen que seguir quedando diez billeteras.
+ */
 export async function topHolders(network, tokenAddress) {
   if (!hasKey) return { unavailable: "sin_llave", holders: [] };
   try {
     const json = await pro(
-      `/onchain/networks/${network}/tokens/${tokenAddress}/top_holders`,
+      `/onchain/networks/${network}/tokens/${tokenAddress}/top_holders?holders=40`,
       { ttl: 900, label: "topHolders" },
     );
     const holders = json.data?.attributes?.holders ?? [];
+    // Un token recién creado responde 200 con la lista vacía. Eso no es "nadie
+    // concentra nada": es que todavía no hay datos, y hay que decirlo.
+    if (!holders.length) return { unavailable: "sin_datos", holders: [] };
     return { holders };
   } catch (err) {
     if (err.status === 400 || err.status === 404) return { unavailable: "sin_datos", holders: [] };
     if (err.status === 401) return { unavailable: "llave_rechazada", holders: [] };
-    throw err;
+    console.error(`[topHolders] ${tokenAddress}: ${err.message}`);
+    return { unavailable: "no_respondio", holders: [] };
   }
 }
 

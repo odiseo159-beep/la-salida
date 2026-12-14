@@ -25,7 +25,7 @@ export const UMBRALES = {
   // Porcentaje de vendedores únicos sobre el total de participantes únicos.
   vendedores: { alarma: 0.60, atencion: 0.55, saltoMinimo: 0.10 },
   // Liquidez retirada neta en 24 h, como porcentaje de la reserva de hoy.
-  liquidezRetirada: { alarma: 0.25, atencion: 0.10 },
+  liquidezRetirada: { alarma: 0.25, atencion: 0.10, minimo: 0.001 },
   // Porcentaje del suministro en las 10 mayores billeteras.
   concentracion: { alarma: 0.50, atencion: 0.30 },
   // Para avisar de "la misma billetera que puso la liquidez la retiró", el
@@ -97,8 +97,9 @@ export const DEX_CON_EVENTOS = new Set(["pumpswap", "meteora-damm-v2"]);
 
 // Orden de importancia para elegir el titular. Lo primero manda.
 // `mismo_que_puso_retiro` y `liquidez_retirada` van DESPUÉS de lo demás a
-// propósito: dependen de la llave Analyst y todavía no se han visto correr
-// contra eventos reales. Suben al frente cuando estén comprobados.
+// propósito. `liquidez_retirada` ya se contrastó con la cadena (14-dic-2026: la
+// transacción que cita existe y ejecuta RemoveAllLiquidity), pero solo en nivel
+// info; y `mismo_que_puso_retiro` aún no ha aparecido en un pool real.
 const PRIORIDAD = [
   "se_apago",
   "salida_vs_pool",
@@ -455,7 +456,9 @@ export function lecturaDeSalida(pool, opciones = {}) {
             ? "Reading liquidity events needs an Analyst-plan key."
             : eventos.unavailable === "no_en_lote"
               ? "Watching several pools does not request liquidity events: they are one call per pool. Open the pool to check them."
-              : "The key was rejected when asking for liquidity events.",
+              : eventos.unavailable === "llave_rechazada"
+                ? "The key was rejected when asking for liquidity events."
+                : "The liquidity events did not answer this time.",
     });
   } else if (eventos?.events?.length) {
     const desde = ahora.getTime() - 24 * 3_600_000;
@@ -464,9 +467,11 @@ export function lecturaDeSalida(pool, opciones = {}) {
     const agregado = recientes.filter((e) => e.kind === "add").reduce((s, e) => s + (e.usd ?? 0), 0);
     const neto = retirado - agregado;
 
-    if (neto > 0 && pool.reserveUsd) {
-      const share = neto / pool.reserveUsd;
-      const u = UMBRALES.liquidezRetirada;
+    const u = UMBRALES.liquidezRetirada;
+    const share = pool.reserveUsd ? neto / pool.reserveUsd : 0;
+    // Con piso: en pools reales salía "se retiraron $0.00 netos", que es ruido
+    // de redondeo entre proveedores que entran y salen, no una señal.
+    if (share >= u.minimo) {
       const level = share >= u.alarma ? "alarma" : share >= u.atencion ? "atencion" : "info";
       const mayor = recientes
         .filter((e) => e.kind === "remove")
@@ -475,7 +480,7 @@ export function lecturaDeSalida(pool, opciones = {}) {
         id: "liquidez_retirada",
         level,
         titular: `${usd(neto)} of liquidity was removed, net, in 24 hours.`,
-        detalle: mayor
+        detalle: mayor?.from
           ? `The largest removal was ${usd(mayor.usd)}, by ${mayor.from.slice(0, 4)}…${mayor.from.slice(-4)}.`
           : `Removed ${usd(retirado)}, added ${usd(agregado)}.`,
         valor: share,
@@ -493,16 +498,26 @@ export function lecturaDeSalida(pool, opciones = {}) {
       });
     }
 
-    // El patrón clásico: quien puso la liquidez es quien la sacó.
-    const quienAgrego = new Set(eventos.events.filter((e) => e.kind === "add").map((e) => e.from));
+    // El patrón clásico: quien puso la liquidez es quien la sacó. Cuentan tres
+    // cosas, y sin las tres acusaría a cualquier proveedor que rebalancea:
+    //  - que la haya puesto ANTES de sacarla;
+    //  - que el retiro sea de las últimas 24 h, la misma ventana que el resto;
+    //  - que no la haya devuelto después.
+    const cuando = (e) => new Date(e.at).getTime();
+    const agregados = eventos.events.filter((e) => e.kind === "add" && e.from);
+    const laPusoAntes = (r) => agregados.some((a) => a.from === r.from && cuando(a) <= cuando(r));
+    const devuelto = (r) =>
+      agregados
+        .filter((a) => a.from === r.from && cuando(a) > cuando(r))
+        .reduce((s, a) => s + (a.usd ?? 0), 0);
     const minimo = (pool.reserveUsd ?? 0) * UMBRALES.mismoQuePuso.minimoSobreReserva;
-    const salida = eventos.events
+    const salida = recientes
       .filter(
         (e) =>
           e.kind === "remove" &&
-          quienAgrego.has(e.from) &&
-          (e.usd ?? 0) >= minimo &&
-          minimo > 0,
+          minimo > 0 &&
+          laPusoAntes(e) &&
+          (e.usd ?? 0) - devuelto(e) >= minimo,
       )
       .sort((a, b) => (b.usd ?? 0) - (a.usd ?? 0))[0];
     if (salida) {
@@ -534,7 +549,9 @@ export function lecturaDeSalida(pool, opciones = {}) {
           ? "Reading the top holders needs an Analyst-plan key."
           : holders.unavailable === "no_en_lote"
             ? "Watching several pools does not request concentration: it is one call per pool. Open the pool to check it."
-            : "There is no holder data for this token.",
+            : holders.unavailable === "no_respondio"
+              ? "The top holders did not answer this time."
+              : "There is no holder data for this token yet.",
     });
   } else if (holders?.holders?.length) {
     const top10 = top10De(holders);
@@ -547,8 +564,8 @@ export function lecturaDeSalida(pool, opciones = {}) {
         titular: `The 10 largest wallets hold ${pct(top10)} of the supply.`,
         detalle:
           level === "info"
-            ? "The supply is spread out."
-            : "If one of them sells, you are leaving behind it.",
+            ? "Not counting the pools. The supply is spread out."
+            : "Not counting the pools. If one of them sells, you are leaving behind it.",
         valor: top10,
         umbral: u,
         datos: { top10, cuantos: Math.min(10, holders.holders.length) },
