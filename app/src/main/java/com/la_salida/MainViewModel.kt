@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.withStarted
 import com.funkatronics.encoders.Base58
 import com.solanamobile.seekerconnect.DappIdentity
 import com.solanamobile.seekerconnect.SeekerConnect
@@ -290,12 +291,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 throw FirmaCortaException(firmado.size)
             }
             val firma = firmado.copyOfRange(firmado.size - LARGO_FIRMA, firmado.size)
-            val guardados = api.guardarWatchlist(
-                direccion = direccion,
-                pools = pools,
-                fecha = fecha,
-                firmaBase58 = Base58.encodeToString(firma),
-            )
+            // La billetera entrega la firma mientras ella sigue al frente, y
+            // Android le corta la red a una app en segundo plano: el envío
+            // fallaba con UnknownHostException. Se espera a volver al frente
+            // y, si la red todavía no responde, se reintenta.
+            host.lifecycle.withStarted {}
+            val guardados = conReintentos {
+                api.guardarWatchlist(
+                    direccion = direccion,
+                    pools = pools,
+                    fecha = fecha,
+                    firmaBase58 = Base58.encodeToString(firma),
+                )
+            }
             // Firmar es lo que enciende la vigilancia. Antes de esto no hay
             // nada que revisar en segundo plano; despues de esto la app ya
             // puede avisarte sin que la abras, que es para lo que existe.
@@ -414,9 +422,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * DNS, un timeout— es "no se pudo hablar con el proxy", que además es lo
      * que la persona puede hacer algo al respecto.
      */
+    /**
+     * Reintenta solo los fallos de red. Un "no" del proxy (ApiException) no se
+     * reintenta: mandar la misma firma otra vez daría el mismo "no".
+     */
+    private suspend fun <T> conReintentos(veces: Int = 3, bloque: suspend () -> T): T {
+        repeat(veces - 1) { intento ->
+            try {
+                return bloque()
+            } catch (e: java.io.IOException) {
+                // ApiException también es IOException: esa se deja pasar.
+                if (e is Api.ApiException) throw e
+                delay(1_000L * (intento + 1))
+            }
+        }
+        return bloque()
+    }
+
     private fun aMensaje(e: Throwable): Mensaje = when (e) {
         is Api.ApiException -> Mensaje(e.idError)
         is FirmaCortaException -> Mensaje("firma_corta", numero = e.bytes)
-        else -> Mensaje("sin_conexion")
+        else -> {
+            // Lo que cae aqui no tiene id propio: queda en el log para poder
+            // distinguir una red caida de un fallo de la billetera.
+            android.util.Log.w("KYWO", "error sin id", e)
+            Mensaje("sin_conexion")
+        }
     }
 }

@@ -157,7 +157,9 @@ class AvisoTest {
             Idioma.ES,
         )
         assertTrue("el título debe nombrar el pool: ${t.titulo}", t.titulo.contains("ACR / SOL"))
-        assertTrue("el cuerpo debe decir qué pasó: ${t.cuerpo}", t.cuerpo.contains("retiraron liquidez"))
+        assertTrue("el cuerpo debe decir qué pasó: ${t.cuerpo}", t.cuerpo.contains("retiraron liquidez", ignoreCase = true))
+        // Va después de un punto, así que empieza con mayúscula.
+        assertTrue("tras el punto va mayúscula: ${t.cuerpo}", t.cuerpo.contains("Empeoró. Retiraron"))
     }
 
     @Test

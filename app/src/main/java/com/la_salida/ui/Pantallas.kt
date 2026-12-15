@@ -304,7 +304,10 @@ private fun CampoToken(
         trailingIcon = if (texto.isBlank()) null else {
             {
                 TextButton(onClick = { onAbrirToken(texto) }) {
-                    Text(if (idioma == Idioma.ES) "Ver" else "Check")
+                    Text(
+                        if (idioma == Idioma.ES) "Ver" else "Check",
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
             }
         },

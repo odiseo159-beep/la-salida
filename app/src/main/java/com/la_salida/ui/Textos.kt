@@ -159,16 +159,18 @@ object Textos {
 
         if (unico != null) {
             val que = unico.nuevos.firstOrNull()?.let { enUnaLinea(it, idioma) }
+            // Después de un punto la frase empieza con mayúscula; después de dos puntos, no.
+            val trasPunto = que?.replaceFirstChar { it.uppercase() }
             return TextoAviso(
                 titulo = if (es) "${unico.nombre}: ${nivel(peor, idioma).lowercase()}"
                 else "${unico.nombre}: ${nivel(peor, idioma).lowercase()}",
                 cuerpo = when (unico.razon) {
                     RazonDeAviso.PRIMERA_REVISION ->
-                        if (es) "Primera revisión desde que lo vigilas. ${que ?: "Hay señales."}"
-                        else "First check since you started watching it. ${que ?: "There are signals."}"
+                        if (es) "Primera revisión desde que lo vigilas. ${trasPunto ?: "Hay señales."}"
+                        else "First check since you started watching it. ${trasPunto ?: "There are signals."}"
                     RazonDeAviso.SUBIO_DE_NIVEL ->
-                        if (es) "Empeoró. ${que ?: "Mira el detalle."}"
-                        else "It got worse. ${que ?: "Open it for the detail."}"
+                        if (es) "Empeoró. ${trasPunto ?: "Mira el detalle."}"
+                        else "It got worse. ${trasPunto ?: "Open it for the detail."}"
                     RazonDeAviso.HALLAZGO_NUEVO ->
                         if (es) "Algo nuevo: ${que ?: "mira el detalle"}."
                         else "Something new: ${que ?: "open it for the detail"}."
@@ -481,8 +483,8 @@ object Textos {
 
             // --- lo que salió bien ---
             "watchlist_firmada" ->
-                if (es) "Watchlist firmada: ${m.numero} pools."
-                else "Watchlist signed: ${m.numero} pools."
+                if (es) "Watchlist firmada: ${m.numero} ${if (m.numero == 1) "pool" else "pools"}."
+                else "Watchlist signed: ${m.numero} ${if (m.numero == 1) "pool" else "pools"}."
             "revisando" ->
                 if (es) "Revisando ${m.numero} pools…" else "Checking ${m.numero} pools…"
 

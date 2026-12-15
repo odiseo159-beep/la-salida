@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -244,8 +245,13 @@ private fun BarraDeBilletera(
                 // Visible siempre que haya algo vigilado, también sin billetera
                 // conectada: la vigilancia ya está firmada y guardada, y poder
                 // dispararla a mano es lo que hace que la alerta se pueda probar.
+                // En tinta, no en el color de la marca: amarillo sobre blanco no se lee.
                 if (cuantosVigilados > 0) TextButton(onClick = onRevisarAhora) {
-                    Text(if (es) "Revisar ahora" else "Check now")
+                    Text(
+                        if (es) "Revisar ahora" else "Check now",
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
         }
