@@ -1,10 +1,10 @@
-# La Salida
+# KYWO — Know Your Way Out
 
 An Android app for Seeker that answers one question about a Solana token:
 **can I get out, and what does leaving cost me?**
 
 It is not a price tracker. The price on your screen assumes somebody on the other side is
-willing to buy from you. When liquidity leaves, that price is fiction. La Salida measures
+willing to buy from you. When liquidity leaves, that price is fiction. KYWO measures
 the other thing: whether the door is still open.
 
 > Built for the **Seeker Mobile Apps** track of the
@@ -86,7 +86,7 @@ speak Spanish or English without touching the server — needed when the product
 Latin America and the people judging it read English. It also means you can take that
 `fuente` string, go to the endpoint, and check the number yourself.
 
-### What La Salida does **not** do
+### What KYWO does **not** do
 
 - **It does not quote your swap, and neither number pretends to be a quote.** Depth and
   demand are two questions, so they are two findings. `salida_vs_pool` measures your exit
@@ -304,7 +304,7 @@ invisible. It is human-readable text because the wallet shows it to the person b
 sign — whoever signs has to be able to read what they are agreeing to:
 
 ```
-La Salida
+KYWO
 Watch these pools:
 BX46tros75c1U3yJTWMbiMA5PhxmC2W9wwycCPaJ89oR
 CE61pBLfoeT5i2Kv498MHzhEPGwFNQ11ip3Zkkdx6Nfp
@@ -494,4 +494,4 @@ and attributing data to the wrong one of the two is exactly what their
 
 MIT.
 
-Archivo and JetBrains Mono, bundled in the app, are under the SIL Open Font License 1.1.
+IBM Plex Sans and IBM Plex Mono, bundled in the app as published by Google Fonts, are under the SIL Open Font License 1.1.

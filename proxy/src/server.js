@@ -1,4 +1,4 @@
-// Proxy de La Salida.
+// Proxy de KYWO.
 //
 // La llave de CoinGecko vive aquí y NUNCA en el APK: cualquier cosa empaquetada
 // en un APK se puede extraer, y una llave filtrada deja el proyecto fuera.
@@ -300,7 +300,7 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`La Salida proxy listening on ${HOST}:${PORT}`);
+  console.log(`KYWO proxy listening on ${HOST}:${PORT}`);
   console.log(`data source: ${cg.fuenteDatos}`);
   console.log(`Analyst key: ${cg.hasKey ? "yes" : "no (public data mode)"}`);
   // El poller vive en este mismo proceso. Ver poller.js para el por qué.

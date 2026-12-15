@@ -1,11 +1,11 @@
-# La Salida
+# KYWO — Know Your Way Out
 
 Una app Android para Seeker que responde una sola pregunta sobre un token de Solana:
 **¿puedo salir, y qué me cuesta salir?**
 
 No es un rastreador de precios. El precio que ves en una pantalla supone que hay alguien
 del otro lado dispuesto a comprarte. Cuando la liquidez se va, ese precio es ficción.
-La Salida mide lo otro: si la puerta sigue abierta.
+KYWO mide lo otro: si la puerta sigue abierta.
 
 > Construida para el track **Seeker Mobile Apps** del hackathon
 > [Long Tail](https://superteam.fun/earn/hackathon/long-tail) (Coingecko API × Solana × Superteam),
@@ -40,7 +40,7 @@ que adivinarlos.
 | `edad_del_pool` | ¿Hay historia con la que comparar? | `pool_created_at` |
 | `pool_inactivo` | ¿Hay alguien del otro lado? | participantes únicos en 24 h |
 
-### Lo que La Salida **no** hace
+### Lo que KYWO **no** hace
 
 - **No cotiza tu swap, y ninguna de las dos cifras pretende serlo.** Profundidad y demanda
   son dos preguntas, así que son dos hallazgos. `salida_vs_pool` mide tu salida contra la
@@ -260,7 +260,7 @@ lado: si difirieran en una coma, ninguna firma validaría y el error sería invi
 en texto legible porque la billetera se lo muestra a la persona antes de firmar:
 
 ```
-La Salida
+KYWO
 Watch these pools:
 BX46tros75c1U3yJTWMbiMA5PhxmC2W9wwycCPaJ89oR
 CE61pBLfoeT5i2Kv498MHzhEPGwFNQ11ip3Zkkdx6Nfp

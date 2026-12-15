@@ -109,7 +109,7 @@ export function firmaValida({ direccion, mensaje, firmaBase58 }) {
  */
 export function mensajeDeWatchlist({ direccion, pools, fecha }) {
   return [
-    "La Salida",
+    "KYWO",
     "Watch these pools:",
     ...[...pools].sort(),
     `Wallet: ${direccion}`,

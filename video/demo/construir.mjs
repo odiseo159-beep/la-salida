@@ -460,7 +460,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
   <!-- H · 166–175 · cierre -->
   <section class="mf-scene" data-in="${B.H.in}" data-out="${B.H.out}">
     <div class="fin">
-      <h2 data-in="166.8">La Salida</h2>
+      <h2 data-in="166.8">KYWO</h2>
       <p class="donde mono" data-in="167.6" data-leer="no">github.com/odiseo159-beep/la-salida</p>
       <p class="apk" data-in="168.4">Installable APK in Releases</p>
       <span class="atrib-fin mono" data-in="168.4" data-leer="no">${esc(atrib)}</span>
@@ -494,7 +494,7 @@ const alarma = fichas.find((f) => f.nivel === "alarma") ?? fichas[0];
 const NARRACION = [
   ["01-a", B.A, `A screener tells you what a token is worth. Not whether you can get out of it.`],
 
-  ["02-b", B.B, `La Salida is a native Android app for Seeker. It opens on the pools trending on
+  ["02-b", B.B, `KYWO — Know Your Way Out — is a native Android app for Seeker. It opens on the pools trending on
     Solana right now, and it has already read every one. A few rows are flagged, most are not:
     the list decides before you touch anything. Open one and it tells you what it found, in
     plain language.`],
@@ -523,7 +523,7 @@ const NARRACION = [
     step and no dependencies, and it answers. The API key lives on the server. Nothing is
     bundled into the APK.`],
 
-  ["08-h", B.H, `La Salida. The repository is public and the installable APK is in Releases.`],
+  ["08-h", B.H, `KYWO. Know your way out. The repository is public and the installable APK is in Releases.`],
 ];
 
 const limpio = (t) => t.replace(/\s+/g, " ").trim();

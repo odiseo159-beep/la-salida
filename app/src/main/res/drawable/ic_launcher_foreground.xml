@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- La puerta de la app: el pool entero y, abajo, la parte que es tu salida. -->
+<!-- La K de KYWO. La muesca amarilla es la punta de flecha; todo cabe en el circulo central de 66. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FF4A4744"
-        android:pathData="M40,30h28a4,4 0 0 1 4,4v44h-36v-44a4,4 0 0 1 4,-4z" />
+        android:fillColor="#FFF5C943"
+        android:pathData="M74.8,31.6 L54.0,54.0 L74.8,76.4 Z" />
     <path
-        android:fillColor="#FFEF8B80"
-        android:pathData="M36,52h36v26h-36z" />
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M33.2,31.6 L46.8,31.6 L46.8,76.4 L33.2,76.4 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54.0,31.6 L74.8,31.6 L54.0,54.0 L74.8,76.4 L54.0,76.4 Z" />
 </vector>

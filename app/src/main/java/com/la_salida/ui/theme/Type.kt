@@ -4,26 +4,35 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.la_salida.R
 
 /**
- * Las dos letras de La Salida, las mismas del video: Archivo para lo que se lee
- * y JetBrains Mono para lo que se comprueba (cifras, endpoints, transacciones).
+ * Las dos letras: IBM Plex Sans para lo que se lee e IBM Plex Mono para lo que
+ * se comprueba (cifras, transacciones). Las dos con licencia OFL, escrita en los
+ * metadatos de cada archivo.
  *
- * Van empaquetadas y no descargadas. Las dos tienen licencia OFL, escrita en
- * los metadatos de cada archivo. Traen el alfabeto latino: el nombre de un token
- * en otro alfabeto cae solo a la letra del sistema.
+ * Plex Sans va como archivo VARIABLE, tal como lo publica Google Fonts, y cada
+ * peso se pide por su eje. No se cortó en pesos fijos a propósito: la licencia
+ * reserva el nombre "Plex", y una versión recortada ya es una versión
+ * modificada que no podría llamarse así.
  */
-val Archivo = FontFamily(
-    Font(R.font.archivo_regular, FontWeight.Normal),
-    Font(R.font.archivo_semibold, FontWeight.SemiBold),
-    Font(R.font.archivo_bold, FontWeight.Bold),
+private fun plex(peso: Int) = Font(
+    R.font.ibm_plex_sans,
+    FontWeight(peso),
+    variationSettings = FontVariation.Settings(FontVariation.weight(peso)),
 )
 
-val Mono = FontFamily(Font(R.font.jetbrains_mono_regular, FontWeight.Normal))
+val Sans = FontFamily(plex(400), plex(500), plex(600), plex(700))
+
+val Mono = FontFamily(
+    Font(R.font.ibm_plex_mono_regular, FontWeight.Normal),
+    Font(R.font.ibm_plex_mono_medium, FontWeight.Medium),
+    Font(R.font.ibm_plex_mono_semibold, FontWeight.SemiBold),
+)
 
 private fun estilo(
     tamano: Int,
@@ -31,7 +40,7 @@ private fun estilo(
     peso: FontWeight = FontWeight.Normal,
     espaciado: Double = 0.0,
 ) = TextStyle(
-    fontFamily = Archivo,
+    fontFamily = Sans,
     fontWeight = peso,
     fontSize = tamano.sp,
     lineHeight = linea.sp,

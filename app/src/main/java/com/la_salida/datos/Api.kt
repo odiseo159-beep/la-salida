@@ -11,7 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Cliente del proxy de La Salida.
+ * Cliente del proxy de KYWO.
  *
  * La app NUNCA habla con CoinGecko directamente: no lleva la llave. Cualquier
  * cosa empaquetada en un APK se puede extraer, así que la llave vive en el

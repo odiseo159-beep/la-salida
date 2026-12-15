@@ -5,12 +5,13 @@
         El tema de la VENTANA, no el de Compose. Se pinta en el instante entre que tocas el
         icono y que Compose dibuja la primera pantalla.
 
-        Venia del template como Material.Light: ese medio segundo era un destello blanco antes
-        de una app oscura. Se ve en cualquier arranque, y en una grabacion es el primer cuadro.
+        Tiene que ser del mismo blanco que la app: un destello de otro color en ese medio
+        segundo se ve en cualquier arranque, y en una grabacion es el primer cuadro.
     -->
-    <style name="Theme.LaSalida" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.LaSalida" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/fondo</item>
         <item name="android:statusBarColor">@color/fondo</item>
         <item name="android:navigationBarColor">@color/fondo</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

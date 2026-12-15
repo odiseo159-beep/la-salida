@@ -10,7 +10,7 @@ GENERADO POR construir.mjs. Las cifras salen de datos/captura-*.json.
 
 | 02-b | 9s | 26s | 53 | 21.2s ok |
 
-> La Salida is a native Android app for Seeker. It opens on the pools trending on Solana right now, and it has already read every one. A few rows are flagged, most are not: the list decides before you touch anything. Open one and it tells you what it found, in plain language.
+> KYWO — Know Your Way Out — is a native Android app for Seeker. It opens on the pools trending on Solana right now, and it has already read every one. A few rows are flagged, most are not: the list decides before you touch anything. Open one and it tells you what it found, in plain language.
 
 | 03-c | 35s | 25s | 46 | 18.4s ok |
 
@@ -34,5 +34,5 @@ GENERADO POR construir.mjs. Las cifras salen de datos/captura-*.json.
 
 | 08-h | 166s | 9s | 13 | 5.2s ok |
 
-> La Salida. The repository is public and the installable APK is in Releases.
+> KYWO. Know your way out. The repository is public and the installable APK is in Releases.
 

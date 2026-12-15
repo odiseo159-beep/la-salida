@@ -58,12 +58,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // La paleta es oscura y fija. Sin decirlo, Android elige los iconos de la
-        // hora y la bateria segun el tema del TELEFONO, y en modo claro salian
-        // oscuros sobre el fondo oscuro.
+        // La paleta es clara y fija. Sin decirlo, Android elige los iconos de la
+        // hora y la bateria segun el tema del TELEFONO, y en modo oscuro saldrian
+        // blancos sobre el fondo blanco.
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
 
         // El canal se crea aqui y no al notificar: crearlo desde un trabajo en

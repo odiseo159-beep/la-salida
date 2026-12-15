@@ -3,58 +3,61 @@ package com.la_salida.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /**
- * La paleta de La Salida.
+ * La paleta de KYWO: blanco y negro, con un amarillo de marca.
  *
- * Una sola idea la ordena: **el único color saturado en pantalla significa algo**. El marco
- * (fondo, tarjetas, bordes, texto) es neutro cálido y apagado, así que lo único que llama la
- * atención son los tres colores de nivel. Un botón que compita con una alarma es un botón que
- * miente.
+ * Dos reglas la ordenan:
+ *  - **El amarillo es la marca, nunca un nivel.** Pinta lo que es tuyo (tu parte del pool) y
+ *    lo que puedes tocar (vigilar). No dice ni "cuidado" ni "todo bien".
+ *  - **Los niveles tienen su propio color**: rojo para alarma y AZUL para atención. Atención
+ *    era ámbar, y al lado de un botón amarillo un aviso se habría leído como decoración.
  *
- * Es un esquema oscuro fijo, no `dynamicColor`. Con color dinámico la app toma los colores del
- * fondo de pantalla de quien la usa: la grabación de la demo y el teléfono del juez se verían
- * distintos, y los tres niveles competirían con un acento que cambia solo.
+ * Es un esquema fijo, no `dynamicColor`: con color dinámico la app toma los colores del fondo
+ * de pantalla de cada teléfono, y la demo y el teléfono del juez se verían distintos.
  *
- * Los contrastes de abajo están calculados (WCAG 2.1) contra el fondo y contra la tarjeta.
- * Todos pasan 4,5:1, que es el mínimo para texto normal.
+ * Contrastes (WCAG 2.1) sobre blanco. Todo el texto pasa 4,5:1.
  */
 
-// --- Marco: neutro cálido, a propósito apagado --------------------------------------------
+// --- Marco ----------------------------------------------------------------------------------
 
-/** Fondo de la app. Casi negro, cálido para no chocar con el ámbar. */
-val Fondo = Color(0xFF14110F)
+/** Fondo de la app. */
+val Fondo = Color(0xFFFFFFFF)
 
-/** Tarjetas y hojas, un paso por encima del fondo. */
-val Superficie = Color(0xFF1E1A18)
+/** Lo que se separa del fondo sin bordes: el campo de monto, filas marcadas. */
+val Superficie = Color(0xFFF7F6F1)
 
-/** Lo que tiene que separarse de una tarjeta: campos, filas marcadas. */
-val SuperficieAlta = Color(0xFF2A2522)
+/** Lo vacío de la puerta y de las barras. */
+val SuperficieAlta = Color(0xFFECEAE3)
 
-/** Bordes y separadores. Es el gris que antes servía de texto en tema claro. */
-val Borde = Color(0xFF4A4744)
+/** Bordes y separadores. */
+val Borde = Color(0xFFD9D6CC)
 
-/** Texto principal. 15,6:1 sobre el fondo. */
-val Texto = Color(0xFFEDE8E4)
+/** Tinta. 17,9:1 sobre blanco. */
+val Texto = Color(0xFF171715)
 
-/** Texto secundario y etiquetas. 7,8:1 sobre la tarjeta. */
-val TextoTenue = Color(0xFFB5ADA7)
+/** Texto secundario y etiquetas. 6,5:1 sobre blanco · 5,4:1 sobre [SuperficieAlta]. */
+val TextoTenue = Color(0xFF5F5E57)
 
-/** Botones y controles. Piedra clara: visible, pero sin color propio. */
-val Accion = Color(0xFFD8CFC8)
+/** Controles: cursor, pestaña elegida, campo enfocado. La misma tinta. */
+val Accion = Texto
 
-/** Lo que va encima de [Accion]. 10,8:1. */
-val SobreAccion = Color(0xFF221E1B)
+/** Lo que va encima de [Accion]. */
+val SobreAccion = Color(0xFFFFFFFF)
 
-// --- Los tres niveles ---------------------------------------------------------------------
-//
-// Son los mismos tres de siempre, subidos de tono para que se lean sobre oscuro. Los valores
-// originales (#B3261E, #8A6100, #4A4744) se eligieron contra un fondo claro y sobre #14110F
-// se quedaban en 2,9:1, por debajo del mínimo legible.
+// --- La marca -------------------------------------------------------------------------------
 
-/** Alarma. 7,8:1 sobre el fondo · 7,1:1 sobre la tarjeta. */
-val Alarma = Color(0xFFEF8B80)
+/** Amarillo de marca. Solo como relleno: sobre blanco no alcanza para texto (1,6:1). */
+val Marca = Color(0xFFF5C943)
 
-/** Atención. 9,8:1 sobre el fondo · 8,9:1 sobre la tarjeta. */
-val Atencion = Color(0xFFE8B14C)
+/** Lo que va encima del amarillo. 11,6:1. */
+val SobreMarca = Texto
 
-/** Info: no es una advertencia, es el resto. Mismo tono que el texto tenue. */
-val Info = Color(0xFFB5ADA7)
+// --- Los tres niveles -----------------------------------------------------------------------
+
+/** Alarma. 5,9:1 sobre blanco. Lleva texto blanco encima (5,9:1). */
+val Alarma = Color(0xFFB43A36)
+
+/** Atención. Azul y no ámbar, para no confundirse con la marca. 5,6:1 sobre blanco. */
+val Atencion = Color(0xFF2F68B7)
+
+/** Sin señales: no es una advertencia, es el resto. */
+val Info = TextoTenue

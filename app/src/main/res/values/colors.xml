@@ -2,5 +2,5 @@
 <resources>
     <!-- El mismo Fondo de Color.kt. Lo necesita el tema de la ventana, que se pinta
          antes de que Compose dibuje nada. -->
-    <color name="fondo">#FF14110F</color>
+    <color name="fondo">#FFFFFFFF</color>
 </resources>

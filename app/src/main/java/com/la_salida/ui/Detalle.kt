@@ -58,6 +58,8 @@ import com.la_salida.datos.Nivel
 import com.la_salida.ui.theme.Accion
 import com.la_salida.ui.theme.Borde
 import com.la_salida.ui.theme.Fondo
+import com.la_salida.ui.theme.Marca
+import com.la_salida.ui.theme.SobreMarca
 import com.la_salida.ui.theme.Mono
 import com.la_salida.ui.theme.SobreAccion
 import com.la_salida.ui.theme.SuperficieAlta
@@ -207,8 +209,8 @@ private fun BarraDelPool(
         if (vigilado != null) Box(
             Modifier
                 .clip(CircleShape)
-                .background(if (vigilado) Accion else Fondo)
-                .border(1.dp, if (vigilado) Accion else Borde, CircleShape)
+                .background(if (vigilado) Marca else Fondo)
+                .border(1.dp, if (vigilado) Marca else Texto, CircleShape)
                 .toggleable(value = vigilado, role = Role.Checkbox, onValueChange = { onAlternar() })
                 .heightIn(min = 48.dp)
                 .padding(horizontal = 16.dp),
@@ -220,7 +222,7 @@ private fun BarraDelPool(
                     else -> if (es) "Vigilar este pool" else "Watch this pool"
                 },
                 style = MaterialTheme.typography.labelLarge,
-                color = if (vigilado) SobreAccion else Texto,
+                color = if (vigilado) SobreMarca else Texto,
                 maxLines = 1,
             )
         }
@@ -241,7 +243,10 @@ private fun Puerta(h: Hallazgo, posicionUsd: Double, reservaUsd: Double?, idioma
     val es = idioma == Idioma.ES
     val parte = h.valor ?: return
     val lleno = parte.toFloat().coerceIn(0f, 1f)
-    val relleno = if (h.nivel == Nivel.INFO) Accion else colorDe(h.nivel)
+    // Sin señales, tu parte es amarilla: es la marca, lo tuyo. Con un nivel,
+    // toma su color, y encima va blanco porque los dos son oscuros.
+    val relleno = if (h.nivel == Nivel.INFO) Marca else colorDe(h.nivel)
+    val sobreRelleno = if (h.nivel == Nivel.INFO) SobreMarca else SobreAccion
 
     // Sube una vez al abrir. Con las animaciones del sistema apagadas, Compose
     // la salta y aparece en su sitio. Guardado, para que no vuelva a subir cada
@@ -276,7 +281,7 @@ private fun Puerta(h: Hallazgo, posicionUsd: Double, reservaUsd: Double?, idioma
         )
         // El rotulo del pool va sobre lo vacio. Si tu salida llena el pool no
         // queda vacio, y entonces va encima del relleno.
-        val rotulo = if (lleno > 0.84f) SobreAccion else TextoTenue
+        val rotulo = if (lleno > 0.84f) sobreRelleno else TextoTenue
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -290,7 +295,7 @@ private fun Puerta(h: Hallazgo, posicionUsd: Double, reservaUsd: Double?, idioma
         }
         // La cifra se apoya dentro del relleno cuando cabe, y si no, encima.
         val adentro = lleno >= 0.44f
-        val tinta = if (adentro) SobreAccion else Texto
+        val tinta = if (adentro) sobreRelleno else Texto
         // En dp y no en sp: es un dibujo a escala, y con la letra del sistema al
         // doble se saldria del bloque. Quien usa lector oye la descripcion.
         val grande = with(LocalDensity.current) { 64.dp.toSp() }

@@ -83,7 +83,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // permiso: tiene que ser una direccion real y nuestra, no el
             // marcador de posicion de la plantilla.
             identity = DappIdentity(
-                "La Salida",
+                "KYWO",
                 "https://github.com/odiseo159-beep/la-salida",
                 "favicon.ico",
             ),
