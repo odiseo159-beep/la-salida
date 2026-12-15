@@ -33,29 +33,31 @@ Cuatro sonidos cortos. Cada uno se repite donde dice la tabla.
 
 | Segundo | Sonido | Qué pasa en pantalla |
 |---|---|---|
-| 0,3 | swoosh suave | entrada: se arma el logo |
-| 1,2 | golpe | entrada: aparece «KYWO» |
-| 6,9 | swoosh | «When sellers pile up in a thin pool» |
-| 10,7 | golpe | entra el 66,7 % en rojo |
-| 15,1 | swoosh | «Can I still get out?» |
-| 17,1 | swoosh | entra la lista viva |
-| 28,6 | tic | acercamiento a la alarma del pool |
-| 30,6 | swoosh | de dónde sale cada cifra |
-| 51,8 | swoosh | flujo de billetera |
-| 57,1 | tic | Fake Wallet: autorizar |
-| 64,7 | tic | «Watch this pool» |
-| 75,8 | tic | «Sign my watchlist (2)» |
-| 80,1 | tic | Fake Wallet: firmar |
-| 82 | tic | «Watchlist signed: 2 pools» |
-| 83,4 | swoosh | entra el bloque del aviso |
-| 84,6 | aviso | baja el aviso del sistema |
-| 100,9 | swoosh | «Built for Seeker.» |
-| 102,2 | tic | aparece la tarjeta Seeker |
-| 108,9 | tic | Fake Wallet: firmar |
-| 111,9 | aviso | «SKR / USDC: alarm» |
-| 115,7 | swoosh | los límites |
-| 132,9 · 134,1 · 135,5 | tic ×3 | No swap · No custody · No advice |
-| 137,8 | swoosh | la terminal |
-| 151,7 | golpe | se arma el logo KYWO |
+| 0,30 | swoosh | entrada: se arma el logo |
+| 1,20 | golpe | entrada: aparece KYWO |
+| 6,90 | swoosh | When sellers pile up |
+| 10,70 | golpe | 66,7 % en rojo |
+| 15,10 | swoosh | Can I still get out? |
+| 17,10 | swoosh | la lista viva |
+| 28,60 | tic | acercamiento a la alarma |
+| 30,65 | swoosh | de dónde sale cada cifra |
+| 51,80 | swoosh | flujo de billetera |
+| 57,10 | tic | Fake Wallet: autorizar |
+| 64,70 | tic | Watch this pool |
+| 75,80 | tic | Sign my watchlist (2) |
+| 80,10 | tic | Fake Wallet: firmar |
+| 82,05 | tic | Watchlist signed |
+| 83,45 | swoosh | bloque del aviso |
+| 84,65 | aviso | baja el aviso |
+| 100,95 | swoosh | Built for Seeker |
+| 102,25 | tic | tarjeta Seeker |
+| 108,85 | tic | Fake Wallet: firmar |
+| 111,85 | aviso | SKR / USDC: alarm |
+| 115,95 | swoosh | los límites |
+| 133,15 | tic | No swap |
+| 134,35 | tic | No custody |
+| 135,75 | tic | No advice |
+| 138,00 | swoosh | la terminal |
+| 151,95 | golpe | se arma el logo KYWO |
 
-La voz manda: si un golpe tapa una palabra, lo bajo o lo muevo medio segundo.
+Ya están puestos en `renders/KYWO-demo_final_sfx.mp4`, calculados desde el timeline de 180 s con los cortes actuales. Niveles fijos por tipo, sin compresor: tic −18 dB de pico, swoosh −20, golpe −12/−14, aviso −12. La pista de efectos sola está en `renders/KYWO-demo_efectos.wav`.
