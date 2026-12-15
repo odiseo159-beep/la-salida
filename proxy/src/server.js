@@ -15,6 +15,7 @@ import { FUENTES_DE_LISTA, listaDeHoy, vigilar } from "./vigilancia.js";
 import { leerSemilla } from "./semilla.js";
 import { arrancarPoller, fotosDe, historiaDe } from "./poller.js";
 import * as watchlist from "./watchlist.js";
+import { genesisDe, leerBilletera, SKR_MINT } from "./seeker.js";
 
 const PORT = Number(process.env.PORT || 8787);
 // Railway inyecta PORT y espera que se escuche en todas las interfaces.
@@ -189,9 +190,36 @@ const rutas = {
     } catch (err) {
       return malaPeticion(res, "cuerpo_ilegible", `Could not read the body: ${err.message}`);
     }
-    const r = await watchlist.guardar(cuerpo);
+    const r = await watchlist.guardar(cuerpo, { buscarGenesis: genesisDe });
     if (!r.ok) return malaPeticion(res, r.codigo, r.error);
-    json(res, 200, { guardado: true, pools: r.pools });
+    json(res, 200, { guardado: true, pools: r.pools, seeker: r.seeker });
+  },
+
+  // Lo que la billetera conectada tiene en mainnet y es de Seeker: cuántos SKR
+  // y si tiene un Seeker Genesis Token. El SKR se valora con CoinGecko, por el
+  // pool más profundo de SKR, que es por donde saldrías.
+  "GET /v1/billetera": async (url, res) => {
+    const direccion = validarDireccion(url.searchParams.get("direccion"));
+    if (!direccion) return malaPeticion(res, "direccion_invalida", "direccion must be valid base58.");
+    const [billetera, pools] = await Promise.all([
+      leerBilletera(direccion),
+      cg.tokenPools("solana", SKR_MINT).catch(() => []),
+    ]);
+    const pool = pools.slice().sort((a, b) => (b.reserveUsd ?? 0) - (a.reserveUsd ?? 0))[0] ?? null;
+    const precioUsd = !pool ? null : pool.baseToken === SKR_MINT ? pool.priceUsd : pool.quotePriceUsd;
+    const saldo = billetera.skr.saldo;
+    json(res, 200, {
+      ...billetera,
+      skr: {
+        ...billetera.skr,
+        mint: SKR_MINT,
+        precioUsd: precioUsd ?? null,
+        valorUsd: saldo != null && precioUsd != null ? saldo * precioUsd : null,
+        pool: pool?.poolAddress ?? null,
+        fuentePrecio: pool ? { endpoint: "/networks/{network}/tokens/{token_address}/pools", campos: ["base_token_price_usd", "quote_token_price_usd"] } : null,
+      },
+      atribucion: cg.atribucion,
+    });
   },
 
   // Qué mirar hoy. La semilla sigue estando (congelada, para que el poller

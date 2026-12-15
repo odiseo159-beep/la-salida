@@ -77,6 +77,29 @@ data class Atribucion(
     val enlace: String,
 )
 
+/**
+ * Lo que la billetera conectada tiene en mainnet y es propio de Seeker.
+ *
+ * La app firma en devnet, pero la llave pública es la misma en todas las redes:
+ * el proxy lee SKR y el Genesis Token en mainnet, que es donde existen. Cada
+ * campo puede ser null: mainnet no contestó, y eso se dice, no se inventa.
+ */
+data class BilleteraSeeker(
+    val skrSaldo: Double?,
+    val skrPrecioUsd: Double?,
+    val skrValorUsd: Double?,
+    val skrMint: String,
+    /** null: no se pudo preguntar a mainnet. */
+    val tieneGenesis: Boolean?,
+)
+
+/** Qué dijo el proxy del Genesis Token al guardar la watchlist firmada. */
+data class VerificacionSeeker(
+    val verificado: Boolean,
+    /** sin_genesis, genesis_ya_usado o mainnet_no_responde. */
+    val razon: String?,
+)
+
 /** Lo que el proxy dice de si mismo al arrancar la pantalla. */
 data class Salud(
     val llaveAnalyst: Boolean,

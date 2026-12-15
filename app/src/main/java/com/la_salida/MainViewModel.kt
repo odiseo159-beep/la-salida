@@ -28,6 +28,9 @@ import com.la_salida.aviso.VigilanteWorker
 import com.la_salida.datos.EstadoVigilado
 import com.la_salida.datos.Salud
 import com.la_salida.datos.Atribucion
+import com.la_salida.datos.BilleteraSeeker
+import com.la_salida.datos.SKR_MINT
+import com.la_salida.datos.VerificacionSeeker
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -50,6 +53,10 @@ data class WalletUiState(
     val isLoading: Boolean = false,
     /** Un id, no una frase: la frase la escribe Textos.kt con el idioma. */
     val message: Mensaje? = null,
+    /** SKR y Genesis Token en mainnet. null mientras carga o sin billetera. */
+    val seeker: BilleteraSeeker? = null,
+    /** Si la watchlist firmada probó el Genesis Token. null: todavía no firmó. */
+    val verificacion: VerificacionSeeker? = null,
 )
 
 /** El estado de las lecturas de salida, aparte del estado de la billetera. */
@@ -106,8 +113,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         seekerConnect.authorization
             .onEach { authorization ->
                 val direccion = authorization?.accounts?.first()?.address
-                _uiState.update { it.copy(address = direccion) }
-                if (direccion != null) cargarWatchlist(direccion)
+                _uiState.update { it.copy(address = direccion, seeker = null, verificacion = null) }
+                if (direccion != null) {
+                    cargarWatchlist(direccion)
+                    cargarSeeker(direccion)
+                }
             }
             .launchIn(viewModelScope)
         viewModelScope.launch { seekerConnect.restore() }
@@ -296,7 +306,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // fallaba con UnknownHostException. Se espera a volver al frente
             // y, si la red todavía no responde, se reintenta.
             host.lifecycle.withStarted {}
-            val guardados = conReintentos {
+            val (guardados, verificacion) = conReintentos {
                 api.guardarWatchlist(
                     direccion = direccion,
                     pools = pools,
@@ -319,7 +329,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             _salida.update { it.copy(vigilados = guardados, firmando = false) }
             _uiState.update {
-                it.copy(message = Mensaje("watchlist_firmada", numero = guardados.size))
+                it.copy(
+                    message = Mensaje("watchlist_firmada", numero = guardados.size),
+                    verificacion = verificacion ?: it.verificacion,
+                )
             }
         } catch (e: SeekerConnectException) {
             _salida.update {
@@ -333,7 +346,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Trae del proxy la watchlist que esa billetera ya tenía firmada. */
     fun cargarWatchlist(direccion: String) = viewModelScope.launch {
         runCatching { api.watchlist(direccion) }
-            .onSuccess { pools -> _salida.update { it.copy(vigilados = pools) } }
+            .onSuccess { (pools, verificada) ->
+                _salida.update { it.copy(vigilados = pools) }
+                if (verificada) _uiState.update { it.copy(verificacion = VerificacionSeeker(true, null)) }
+            }
+    }
+
+    /**
+     * SKR y Genesis Token de la billetera. Si falla no se muestra un error: la
+     * tarjeta simplemente no aparece, y lo que la persona vino a ver —la
+     * salida— sigue igual.
+     */
+    fun cargarSeeker(direccion: String) = viewModelScope.launch {
+        // Se pide justo cuando la billetera devuelve la autorización, con la
+        // billetera todavía al frente: Android le corta la red a la app de
+        // atrás y el primer intento falla. Por eso, con reintentos.
+        runCatching { conReintentos(veces = 5) { api.billetera(direccion) } }
+            .onSuccess { b -> _uiState.update { if (it.address == direccion) it.copy(seeker = b) else it } }
+    }
+
+    /**
+     * ¿Puedo salir con MIS SKR? El monto de la pregunta pasa a ser lo que
+     * valen tus SKR hoy, y se abre la salida de SKR por su pool más profundo.
+     * Sin SKR, se lee igual la salida de SKR con el monto que ya tenías.
+     */
+    fun salirConMiSkr() {
+        val seeker = _uiState.value.seeker ?: return
+        seeker.skrValorUsd?.takeIf { it >= 1.0 }?.let { valor ->
+            val redondeado = kotlin.math.round(valor)
+            _salida.update { it.copy(posicionUsd = redondeado) }
+            Memoria(getApplication()).posicionUsd = redondeado
+            // La lista de atrás se pidió con el monto anterior: al cerrar el
+            // detalle se vuelve a pedir con este.
+            listaVieja = true
+        }
+        abrirToken(seeker.skrMint.ifBlank { SKR_MINT })
     }
 
     fun cambiarPosicion(usd: Double) {

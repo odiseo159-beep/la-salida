@@ -91,6 +91,8 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
      align-items:flex-end;gap:40px}
 .pie .falta{font-size:27px;color:var(--mute);max-width:1150px;line-height:1.35}
 .atrib{font-size:26px;color:var(--mute);text-align:right;flex:none}
+/* la atribución donde se muestran datos de CoinGecko: la pide su guía de atribución */
+.atrib-esq{position:absolute;right:150px;bottom:44px;font-size:22px;color:var(--tenue2);z-index:2}
 
 /* --- F · los límites ---------------------------------------------------- */
 .lim{position:relative;display:flex;flex-direction:column;justify-content:center;gap:40px;width:100%;height:100%;padding:0 150px}
@@ -139,6 +141,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
 
   <section class="mf-scene" data-in="7.6" data-out="12" data-cut>
     <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
+    <span class="atrib-esq mono" data-leer="no">Powered by Coingecko API</span>
     <div class="abre">
       <div class="abre-recorte" data-golpe="7.6,0.6,1.14">
         <video id="v-abre" src="clips/abre.mp4" data-start="7.6" data-duration="4.4"
@@ -171,6 +174,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
                  data-track-index="1" muted playsinline></video>
         </div>
       </div>
+    <span class="atrib-esq mono" data-leer="no">Powered by Coingecko API</span>
     <div class="col">
       <p class="rot"><span class="w" data-in="15.00">Every</span> <span class="w" data-in="15.07">trending</span> <span class="w" data-in="15.15">Solana</span> <span class="w" data-in="15.22">pool,</span> <span class="marca" data-marca="16"><span class="w" data-in="15.40">already</span> <span class="w" data-in="15.47">read.</span></span></p>
       <p class="sub" data-in="17">The flagged rows stand out before you tap anything.</p>
@@ -235,6 +239,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
                  data-track-index="1" muted playsinline></video>
         </div>
       </div>
+    <span class="atrib-esq mono" data-leer="no">Powered by Coingecko API</span>
     <div class="col">
       <p class="rot"><span class="w" data-in="56.50">The</span> <span class="w" data-in="56.58">wallet</span> <span class="w" data-in="56.65">is</span> <span class="w" data-in="56.73">empty.</span></p>
       <p class="rot"><span class="marca" data-marca="58.2"><span class="w" data-in="57.40">Nothing</span> <span class="w" data-in="57.48">moves.</span></span></p>
@@ -249,11 +254,12 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
     <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     
       <div class="tel">
-        <div class="tel-z" data-t0="88" data-dur="26" data-zoom-kf='[[0,1,0,3],[0.6,1,0,3],[1.2,1.6,0,3],[4.4,1.6,0,3],[5,1,0,30],[6.2,1,0,30],[6.9,1.5,0,30],[16.4,1.5,0,30],[17.2,1,0,30],[26,1.04,0,30]]'>
+        <div class="tel-z" data-t0="88" data-dur="26" data-zoom-kf='[[0,1,0,3],[0.6,1,0,3],[1.2,1.6,0,3],[4.4,1.6,0,3],[5,1,0,30],[6.2,1,0,30],[6.9,1.5,0,30],[16.4,1.5,0,30],[17.2,1,0,30],[26,1,0,30]]'>
           <video id="v-e" src="clips/e.mp4" data-start="88" data-duration="26"
                  data-track-index="1" muted playsinline></video>
         </div>
       </div>
+    <span class="atrib-esq mono" data-leer="no">Powered by Coingecko API</span>
     <div class="col">
       <p class="rot"><span class="w" data-in="89.60">Signing</span> <span class="w" data-in="89.67">starts</span> <span class="w" data-in="89.75">the</span> <span class="w" data-in="89.82">watch.</span></p>
       <p class="rot"><span class="w" data-in="90.60">The</span> <span class="w" data-in="90.67">first</span> <span class="w" data-in="90.75">check</span> <span class="w" data-in="90.82">runs</span> <span class="marca" data-marca="91.6"><span class="w" data-in="90.90">immediately.</span></span></p>
@@ -266,15 +272,18 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
   <!-- F · 124–148 · los límites, de frente -->
   <section class="mf-scene" data-in="114" data-out="138">
     <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
+    <span class="atrib-esq mono" data-leer="no">Powered by Coingecko API</span>
     <div class="lim">
       <h2><span class="w" data-in="115.20">Liquidity</span> <span class="w" data-in="115.26">events</span> <span class="w" data-in="115.32">exist</span> <span class="w" data-in="115.38">for</span> <span class="w" data-in="115.44">PumpSwap</span> <span class="w" data-in="115.50">and</span> <span class="w" data-in="115.56">Meteora</span> <span class="w" data-in="115.62">DAMM</span> <span class="w" data-in="115.68">v2</span> <span class="marca" data-marca="116.4"><span class="w" data-in="115.80">only.</span></span></h2>
       <p class="nota" data-in="119">That is the API's limit, not a shortcut: <span data-cifra="13,119.4,0.9,0">0</span> of today's
          20 trending Solana pools are on a DEX it covers. The app says so on the pool
          it cannot read, instead of leaving a gap.</p>
       <div class="nos">
-        <span class="no" data-golpe="126,0.5,0">No swap</span>
-        <span class="no" data-golpe="126.6,0.5,0">No custody</span>
-        <span class="no" data-golpe="127.2,0.5,0">No advice</span>
+        <!-- cada píldora cae con su frase de la voz: «never swaps», «never holds your keys»,
+             «never tells you what to do» -->
+        <span class="no" data-golpe="131.2,0.5,0">No swap</span>
+        <span class="no" data-golpe="132.4,0.5,0">No custody</span>
+        <span class="no" data-golpe="133.8,0.5,0">No advice</span>
       </div>
     </div>
   </section>

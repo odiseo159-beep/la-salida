@@ -251,7 +251,7 @@ const ZOOM = {
       [27.7, 1, 0, 10], [28.3, 1.5, 0, 10], [31.4, 1.5, 0, 10], [32.0, 1, 0, 88],
       [32.6, 1.5, 0, 88], [34, 1.5, 0, 88]],
   e: [[0, 1, 0, 3], [0.6, 1, 0, 3], [1.2, 1.6, 0, 3], [4.4, 1.6, 0, 3], [5.0, 1, 0, 30],
-      [6.2, 1, 0, 30], [6.9, 1.5, 0, 30], [16.4, 1.5, 0, 30], [17.2, 1, 0, 30], [26, 1.04, 0, 30]],
+      [6.2, 1, 0, 30], [6.9, 1.5, 0, 30], [16.4, 1.5, 0, 30], [17.2, 1, 0, 30], [26, 1, 0, 30]],  // quieto al final: ahí corta el silencio
 };
 const telefono = (clip, b) => `
       <div class="tel">
@@ -436,6 +436,8 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
      align-items:flex-end;gap:40px}
 .pie .falta{font-size:27px;color:var(--mute);max-width:1150px;line-height:1.35}
 .atrib{font-size:26px;color:var(--mute);text-align:right;flex:none}
+/* la atribución donde se muestran datos de CoinGecko: la pide su guía de atribución */
+.atrib-esq{position:absolute;right:150px;bottom:44px;font-size:22px;color:var(--tenue2);z-index:2}
 
 /* --- F · los límites ---------------------------------------------------- */
 .lim{position:relative;display:flex;flex-direction:column;justify-content:center;gap:40px;width:100%;height:100%;padding:0 150px}
@@ -484,6 +486,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
 
   <section class="mf-scene" data-in="${A3}" data-out="${A4}" data-cut>
     <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
+    <span class="atrib-esq mono" data-leer="no">${esc(atrib)}</span>
     <div class="abre">
       <div class="abre-recorte" data-golpe="${A3},0.6,1.14">
         <video id="v-abre" src="clips/abre.mp4" data-start="${A3}" data-duration="${A4 - A3}"
@@ -510,6 +513,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
   <section class="mf-scene" data-in="${B.B.in}" data-out="${B.B.out}">
     <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     ${telefono("b", B.B)}
+    <span class="atrib-esq mono" data-leer="no">${esc(atrib)}</span>
     <div class="col">
       <p class="rot">${palabras("Every trending Solana pool,", B.B.in + 1)} ${marcado(palabras("already read.", B.B.in + 1.4), B.B.in + 2)}</p>
       <p class="sub" data-in="${B.B.in + 3}">The flagged rows stand out before you tap anything.</p>
@@ -535,6 +539,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
   <section class="mf-scene" data-in="${B.D.in}" data-out="${B.D.out}">
     <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     ${telefono("d", B.D)}
+    <span class="atrib-esq mono" data-leer="no">${esc(atrib)}</span>
     <div class="col">
       <p class="rot">${palabras("The wallet is empty.", B.D.in + 2.5)}</p>
       <p class="rot">${marcado(palabras("Nothing moves.", B.D.in + 3.4), B.D.in + 4.2)}</p>
@@ -548,6 +553,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
   <section class="mf-scene" data-in="${B.E.in}" data-out="${B.E.out}">
     <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     ${telefono("e", B.E)}
+    <span class="atrib-esq mono" data-leer="no">${esc(atrib)}</span>
     <div class="col">
       <p class="rot">${palabras("Signing starts the watch.", B.E.in + 1.6)}</p>
       <p class="rot">${palabras("The first check runs", B.E.in + 2.6)} ${marcado(palabras("immediately.", B.E.in + 2.9), B.E.in + 3.6)}</p>
@@ -560,15 +566,18 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
   <!-- F · 124–148 · los límites, de frente -->
   <section class="mf-scene" data-in="${B.F.in}" data-out="${B.F.out}">
     <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
+    <span class="atrib-esq mono" data-leer="no">${esc(atrib)}</span>
     <div class="lim">
       <h2>${palabras("Liquidity events exist for PumpSwap and Meteora DAMM v2", B.F.in + 1.2, 0.06)} ${marcado(palabras("only.", B.F.in + 1.8), B.F.in + 2.4)}</h2>
       <p class="nota" data-in="${B.F.in + 5}">That is the API's limit, not a shortcut: <span data-cifra="${conEventos},${B.F.in + 5.4},0.9,0">0</span> of today's
          ${pools.length} trending Solana pools are on a DEX it covers. The app says so on the pool
          it cannot read, instead of leaving a gap.</p>
       <div class="nos">
-        <span class="no" data-golpe="${B.F.in + 12},0.5,0">No swap</span>
-        <span class="no" data-golpe="${B.F.in + 12.6},0.5,0">No custody</span>
-        <span class="no" data-golpe="${B.F.in + 13.2},0.5,0">No advice</span>
+        <!-- cada píldora cae con su frase de la voz: «never swaps», «never holds your keys»,
+             «never tells you what to do» -->
+        <span class="no" data-golpe="${B.F.in + 17.2},0.5,0">No swap</span>
+        <span class="no" data-golpe="${B.F.in + 18.4},0.5,0">No custody</span>
+        <span class="no" data-golpe="${B.F.in + 19.8},0.5,0">No advice</span>
       </div>
     </div>
   </section>

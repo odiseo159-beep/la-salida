@@ -17,6 +17,9 @@ import org.json.JSONObject
  * cosa empaquetada en un APK se puede extraer, así que la llave vive en el
  * proxy y la app solo consume lecturas ya calculadas.
  */
+/** SKR, el token del ecosistema Solana Mobile (mainnet). */
+const val SKR_MINT = "SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3"
+
 class Api(private val base: String = BuildConfig.PROXY_URL) {
 
     /**
@@ -83,13 +86,16 @@ class Api(private val base: String = BuildConfig.PROXY_URL) {
             o.getString("fecha") to o.getString("mensaje")
         }
 
-    /** Guarda la watchlist firmada. Devuelve los pools que quedaron guardados. */
+    /**
+     * Guarda la watchlist firmada. Devuelve los pools que quedaron guardados y,
+     * si el proxy pudo mirar, si esa billetera tiene un Seeker Genesis Token.
+     */
     suspend fun guardarWatchlist(
         direccion: String,
         pools: List<String>,
         fecha: String,
         firmaBase58: String,
-    ): List<String> = withContext(Dispatchers.IO) {
+    ): Pair<List<String>, VerificacionSeeker?> = withContext(Dispatchers.IO) {
         val cuerpo = JSONObject().apply {
             put("direccion", direccion)
             put("pools", JSONArray(pools))
@@ -98,14 +104,31 @@ class Api(private val base: String = BuildConfig.PROXY_URL) {
         }
         val o = enviar("/v1/watchlist", cuerpo)
         val guardados = o.optJSONArray("pools") ?: JSONArray()
-        (0 until guardados.length()).map { guardados.getString(it) }
+        val seeker = o.optJSONObject("seeker")?.let {
+            VerificacionSeeker(it.optBoolean("verificado"), it.optStringOrNull("razon"))
+        }
+        (0 until guardados.length()).map { guardados.getString(it) } to seeker
     }
 
-    /** La watchlist vigente de una billetera. */
-    suspend fun watchlist(direccion: String): List<String> = withContext(Dispatchers.IO) {
+    /** SKR y Genesis Token de la billetera, leídos en mainnet por el proxy. */
+    suspend fun billetera(direccion: String): BilleteraSeeker = withContext(Dispatchers.IO) {
+        val o = obtener("/v1/billetera?direccion=${codificar(direccion)}")
+        val skr = o.optJSONObject("skr") ?: JSONObject()
+        val genesis = o.optJSONObject("genesis") ?: JSONObject()
+        BilleteraSeeker(
+            skrSaldo = skr.optDoubleOrNull("saldo"),
+            skrPrecioUsd = skr.optDoubleOrNull("precioUsd"),
+            skrValorUsd = skr.optDoubleOrNull("valorUsd"),
+            skrMint = skr.optString("mint", SKR_MINT),
+            tieneGenesis = if (genesis.isNull("tiene")) null else genesis.optBoolean("tiene"),
+        )
+    }
+
+    /** La watchlist vigente de una billetera, y si al firmarla quedó verificada como Seeker. */
+    suspend fun watchlist(direccion: String): Pair<List<String>, Boolean> = withContext(Dispatchers.IO) {
         val o = obtener("/v1/watchlist?direccion=${codificar(direccion)}")
         val pools = o.optJSONArray("pools") ?: JSONArray()
-        (0 until pools.length()).map { pools.getString(it) }
+        (0 until pools.length()).map { pools.getString(it) } to o.optBoolean("seekerVerificado")
     }
 
     /**

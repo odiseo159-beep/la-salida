@@ -230,6 +230,7 @@ function normalizePool(raw) {
     quoteToken: stripNetwork(rel.quote_token?.data?.id),
     createdAt: a.pool_created_at ?? null,
     priceUsd: num(a.base_token_price_usd),
+    quotePriceUsd: num(a.quote_token_price_usd),
     reserveUsd: num(a.reserve_in_usd),
     fdvUsd: num(a.fdv_usd),
     volumeUsd: a.volume_usd ?? {},

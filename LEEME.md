@@ -30,6 +30,46 @@ los jueces leen en inglés.*
 
 ---
 
+## Cómo se usa la API de CoinGecko
+
+Los datos onchain de CoinGecko son el producto: cada hallazgo en el teléfono sale de ellos,
+y nada en la app está inventado ni escrito a mano.
+
+- **Qué pools.** La lista de inicio es `/onchain/networks/solana/trending_pools` (y
+  `new_pools` para «Just created»); pegar la dirección de un token pasa por
+  `/onchain/networks/solana/tokens/{address}/pools`.
+- **La lectura de cada pool.** `/onchain/networks/solana/pools/multi/{addresses}` da
+  reserva, volumen de 24 h y 6 h, compradores y vendedores únicos por ventana y la edad del
+  pool, de a 30 pools por llamada.
+- **Los dos endpoints Analyst.** `/onchain/networks/solana/pools/{pool}/liquidity_events`
+  (¿retiraron liquidez, cuánto, y fue la misma billetera que la puso?) y
+  `/onchain/networks/solana/tokens/{token}/top_holders` (cuánto tienen las 10 billeteras
+  más grandes, sin contar los pools del propio token).
+- **El aviso.** La revisión en segundo plano del teléfono llama al proxy, que lee esos
+  mismos endpoints para los pools que vigilas y dice qué empeoró.
+
+La llave nunca sale del servidor: la app solo habla con el proxy de [`proxy/`](proxy/),
+que llama a `pro-api.coingecko.com` con `x-cg-pro-api-key`. Cada pantalla que muestra los
+datos lleva la atribución que manda el proxy. Cada hallazgo nombra su endpoint y sus campos
+([abajo](#qué-mide-y-de-dónde-sale-cada-número)), así que cualquier cifra se puede revisar.
+
+## Cómo se usa Solana Mobile
+
+- **Hecha desde el template oficial**, `npx solana-mobile@latest create`
+  (`kotlin-compose-minimal`): una app nativa en Kotlin + Jetpack Compose, no una web envuelta.
+- **Conectar con Seeker.** La billetera se conecta con **Seeker Connect**
+  (`com.solanamobile:seeker-connect` 0.2.0), con Mobile Wallet Adapter debajo, en
+  `solana:devnet`. Funciona con la billetera de Seeker y con la Fake Wallet de Solana en un
+  emulador.
+- **Firmar la watchlist.** Para recibir avisos, firmas un mensaje legible con los pools que
+  vigilas. El servidor verifica la firma ed25519 contra tu llave pública antes de guardar
+  nada. No mueve fondos ni aprueba nada, así que funciona con una billetera vacía.
+- **Lo que solo hace un teléfono.** Firmar arranca una revisión de WorkManager cada 30
+  minutos y una notificación local cuando un pool vigilado empeora; tocar la notificación
+  abre la app.
+
+---
+
 ## Qué mide, y de dónde sale cada número
 
 No hay un puntaje de 0 a 100. Un puntaje inventado esconde de dónde viene el número.

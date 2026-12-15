@@ -58,6 +58,46 @@ still runs, minus two findings. `GET /health` tells you which mode you are in.
 
 ---
 
+## How Coingecko API is used
+
+CoinGecko's onchain data is the product: every finding on the phone is computed from it,
+and nothing in the app is made up or hard-coded.
+
+- **Which pools.** The home list is `/onchain/networks/solana/trending_pools` (plus
+  `new_pools` for "Just created"); pasting a token address goes through
+  `/onchain/networks/solana/tokens/{address}/pools`.
+- **Reading each pool.** `/onchain/networks/solana/pools/multi/{addresses}` gives reserve,
+  24 h and 6 h volume, unique buyers and sellers per window and the pool's age, for up to
+  30 pools in one call.
+- **The two Analyst endpoints.** `/onchain/networks/solana/pools/{pool}/liquidity_events`
+  (was liquidity pulled, how much, and by the same wallet that added it?) and
+  `/onchain/networks/solana/tokens/{token}/top_holders` (how much the 10 largest wallets
+  hold, with the token's own pools taken out).
+- **The alert.** The background check on the phone calls the proxy, which reads the same
+  endpoints for the pools you watch and says what got worse.
+
+The key never leaves the server: the app only talks to the proxy in [`proxy/`](proxy/),
+which calls `pro-api.coingecko.com` with `x-cg-pro-api-key`. Every screen that shows the
+data carries the attribution the proxy sends. Each finding names its endpoint and fields
+([below](#what-it-measures-and-where-every-number-comes-from)), so any number can be checked.
+
+## How Solana Mobile is used
+
+- **Built from the official template**, `npx solana-mobile@latest create`
+  (`kotlin-compose-minimal`): a native Kotlin + Jetpack Compose app, not a wrapped web app.
+- **Connect with Seeker.** The wallet connects through **Seeker Connect**
+  (`com.solanamobile:seeker-connect` 0.2.0), with Mobile Wallet Adapter underneath, on
+  `solana:devnet`. It works with the Seeker wallet and with Solana's Fake Wallet in an
+  emulator.
+- **Sign the watchlist.** To be alerted, you sign a human-readable message listing the
+  pools you watch. The server verifies the ed25519 signature against your public key before
+  it records anything ([details](#3-the-signed-watchlist)). It moves no funds and approves
+  nothing, so it works with an empty wallet.
+- **What only a phone does.** Signing starts a WorkManager check every 30 minutes and a
+  local notification when a watched pool gets worse; tapping the notification opens the app.
+
+---
+
 ## What it measures, and where every number comes from
 
 **There is no 0–100 score.** A made-up score hides where the number came from. What there

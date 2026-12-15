@@ -60,6 +60,9 @@ import androidx.core.view.WindowInsetsCompat
 import com.la_salida.FUENTE_VIGILADOS
 import com.la_salida.SalidaUiState
 import com.la_salida.datos.Atribucion
+import com.la_salida.datos.BilleteraSeeker
+import com.la_salida.datos.VerificacionSeeker
+import androidx.compose.ui.text.font.FontWeight
 import com.la_salida.datos.EstadoVigilado
 import com.la_salida.datos.Nivel
 import com.la_salida.ui.theme.Accion
@@ -93,6 +96,9 @@ fun PantallaSalida(
     onAbrirToken: (String) -> Unit,
     onCambiarFuente: (String) -> Unit,
     modifier: Modifier = Modifier,
+    seeker: BilleteraSeeker? = null,
+    verificacion: VerificacionSeeker? = null,
+    onSalirConSkr: () -> Unit = {},
 ) {
     // Abrir una lectura suelta el foco, y con el se va el teclado. Sin esto se
     // quedaba abierto tapando media respuesta, y "atras" cerraba el detalle
@@ -129,6 +135,11 @@ fun PantallaSalida(
         // falta son filas.
         item(key = "pregunta") { Pregunta(estado.posicionUsd, idioma, onCambiarPosicion) }
         item(key = "token") { CampoToken(token, { token = it }, idioma, abrirToken) }
+        seeker?.let { s ->
+            item(key = "seeker") {
+                TarjetaSeeker(s, verificacion, idioma) { foco.clearFocus(); onSalirConSkr() }
+            }
+        }
         item(key = "queMira") {
             Text(
                 Textos.queMira(idioma),
@@ -197,6 +208,90 @@ fun PantallaSalida(
         }
     }
 }
+
+/**
+ * Lo que tu billetera tiene de Seeker: el Genesis Token y tus SKR.
+ *
+ * Solo aparece con la billetera conectada. Dice lo que encontró en mainnet y
+ * nada más: sin Genesis Token no hay «verificado», y sin SKR no hay cifra.
+ */
+@Composable
+private fun TarjetaSeeker(
+    seeker: BilleteraSeeker,
+    verificacion: VerificacionSeeker?,
+    idioma: Idioma,
+    onSalirConSkr: () -> Unit,
+) {
+    val es = idioma == Idioma.ES
+    val (genesis, colorGenesis) = when {
+        verificacion?.verificado == true ->
+            (if (es) "✓ Seeker verificado: tiene Genesis Token y firmó con esta billetera."
+            else "✓ Seeker verified: holds a Genesis Token and signed with this wallet.") to Texto
+        verificacion?.razon == "genesis_ya_usado" ->
+            (if (es) "Este Genesis Token ya verificó otra billetera."
+            else "This Genesis Token already verified another wallet.") to Atencion
+        seeker.tieneGenesis == true ->
+            (if (es) "Tiene un Seeker Genesis Token. Firma tu lista para probar que es tuyo."
+            else "Seeker Genesis Token found. Sign your watchlist to prove it is yours.") to Texto
+        seeker.tieneGenesis == false ->
+            (if (es) "Esta billetera no tiene Seeker Genesis Token."
+            else "No Seeker Genesis Token in this wallet.") to TextoTenue
+        else ->
+            (if (es) "Mainnet no contestó: el Genesis Token no se revisó."
+            else "Mainnet did not answer: the Genesis Token was not checked.") to TextoTenue
+    }
+    val saldo = seeker.skrSaldo
+    Column(
+        Modifier
+            .padding(top = 16.dp)
+            .fillMaxWidth()
+            .background(SuperficieAlta, RoundedCornerShape(12.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("SEEKER", style = MaterialTheme.typography.labelSmall.copy(fontFamily = Mono), color = TextoTenue)
+        Text(genesis, style = MaterialTheme.typography.bodyMedium, color = colorGenesis)
+        Text(
+            when {
+                saldo == null -> if (es) "No se pudo leer tu SKR." else "Could not read your SKR."
+                saldo <= 0.0 -> if (es) "Esta billetera no tiene SKR." else "No SKR in this wallet."
+                else -> (if (es) "Tus SKR: " else "Your SKR: ") + skr(saldo) +
+                    (seeker.skrValorUsd?.let { " ≈ " + Textos.usdPublico(it) } ?: "")
+            },
+            // La cifra va en mono, como todas las cifras de la app; la frase sin
+            // cifra, como texto.
+            style = if (saldo != null && saldo > 0.0) MaterialTheme.typography.titleMedium.copy(fontFamily = Mono)
+            else MaterialTheme.typography.bodyMedium,
+            color = if (saldo != null && saldo > 0.0) Texto else TextoTenue,
+        )
+        TextButton(
+            onClick = onSalirConSkr,
+            contentPadding = PaddingValues(0.dp),
+            modifier = Modifier.heightIn(min = 40.dp),
+        ) {
+            Text(
+                if (saldo != null && saldo > 0.0) {
+                    if (es) "¿Puedo salir con mis SKR? →" else "Can I get out with my SKR? →"
+                } else {
+                    if (es) "Ver la salida de SKR →" else "Read SKR’s exit →"
+                },
+                color = Texto,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Text(
+            if (es) "Leído en Solana mainnet. El precio sale del pool más profundo de SKR."
+            else "Read on Solana mainnet. The price comes from SKR’s deepest pool.",
+            style = MaterialTheme.typography.bodySmall,
+            color = TextoTenue,
+        )
+    }
+}
+
+private fun skr(v: Double): String =
+    java.text.NumberFormat.getNumberInstance(java.util.Locale.US).apply {
+        maximumFractionDigits = if (v >= 100) 0 else 2
+    }.format(v)
 
 /**
  * La pregunta de la app, con el monto editable dentro de la frase.

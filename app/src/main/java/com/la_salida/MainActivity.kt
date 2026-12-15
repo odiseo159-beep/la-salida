@@ -123,6 +123,9 @@ class MainActivity : ComponentActivity() {
                             onAlternarVigilado = viewModel::alternarVigilado,
                             onAbrirToken = viewModel::abrirToken,
                             onCambiarFuente = { viewModel.cargarLista(it) },
+                            seeker = billetera.seeker.takeIf { billetera.address != null },
+                            verificacion = billetera.verificacion,
+                            onSalirConSkr = viewModel::salirConMiSkr,
                         )
                     }
                 }
