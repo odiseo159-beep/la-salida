@@ -1,4 +1,4 @@
-# Narración · 165 s
+# Narración · 180 s
 
 GENERADO POR construir.mjs. Las cifras salen de datos/captura-*.json.
 
@@ -24,15 +24,19 @@ GENERADO POR construir.mjs. Las cifras salen de datos/captura-*.json.
 
 > Signing is what starts the watch, so the first check runs straight away. There it is. Tap it and the app opens. After this it checks about every thirty minutes in the background, and it only speaks up when something got worse.
 
-| 06-f | 114s | 24s | 54 | 21.6s ok |
+| 05-s | 114s | 15s | 27 | 10.8s ok |
+
+> Built for Seeker. Connect, and it reads your wallet on mainnet: your SKR, and your Genesis Token. Sign, and the Genesis Token proves it is a Seeker.
+
+| 06-f | 129s | 24s | 54 | 21.6s ok |
 
 > One limit, up front: liquidity events exist for PumpSwap and Meteora DAMM v2 only. That is the API's boundary, not a shortcut, and today it covers 13 of the 20 trending pools. Where it cannot read, the app says so. It never swaps, never holds your keys, and never tells you what to do.
 
-| 07-g | 138s | 18s | 35 | 14.0s ok |
+| 07-g | 153s | 18s | 35 | 14.0s ok |
 
 > It runs from the README. Clone it, start the proxy with Node, with no install step and no dependencies, and it answers. The API key lives on the server. Nothing is bundled into the APK.
 
-| 08-h | 156s | 9s | 16 | 6.4s ok |
+| 08-h | 171s | 9s | 16 | 6.4s ok |
 
 > KYWO. Know your way out. The repository is public and the installable APK is in Releases.
 

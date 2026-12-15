@@ -1,0 +1,1 @@
+Built for Seeker. Connect, and it reads your wallet on mainnet: your SKR, and your Genesis Token. Sign, and the Genesis Token proves it is a Seeker.

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KYWO · dApp Store</title>
+<!--
+  Las piezas de la ficha del dApp Store, en una sola página. Cada una se elige
+  con ?p=: icono, banner, c1…c5. hacer.mjs las saca con Chrome sin cabeza.
+  Mismo sistema que la app y el video: blanco y negro, amarillo solo de marca,
+  IBM Plex.
+-->
+<style>
+@font-face{font-family:"Plex Sans";src:url("../../video/demo/fonts/ibm-plex-sans-variable.ttf");font-weight:100 700}
+@font-face{font-family:"Plex Mono";src:url("../../video/demo/fonts/ibm-plex-mono-400.ttf");font-weight:400}
+@font-face{font-family:"Plex Mono";src:url("../../video/demo/fonts/ibm-plex-mono-600.ttf");font-weight:600}
+:root{--tinta:#171715;--tenue:#5F5E57;--marca:#F5C943;--papel:#FFFFFF;--hueso:#F4F2EC;--alarma:#B43A36}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:var(--papel);overflow:hidden}
+body{font-family:"Plex Sans",sans-serif;color:var(--tinta)}
+.pieza{display:none;position:relative;overflow:hidden}
+.pieza.activa{display:block}
+.marca-k{display:block}
+/* ---------- icono 512 ---------- */
+#icono{width:512px;height:512px;background:var(--tinta)}
+#icono svg{position:absolute;inset:0;width:512px;height:512px}
+/* ---------- banner 1200 × 600 ---------- */
+#banner{width:1200px;height:600px;background:var(--papel)}
+#banner .izq{position:absolute;left:84px;top:96px;width:620px}
+#banner .fila{display:flex;align-items:center;gap:22px}
+#banner .fila svg{width:84px;height:84px}
+#banner h1{font-size:96px;font-weight:700;letter-spacing:-.03em;line-height:1}
+#banner .lema{margin-top:26px;font-size:40px;font-weight:600;line-height:1.15}
+#banner .lema u{text-decoration:none;box-shadow:inset 0 -14px 0 var(--marca)}
+#banner .sub{margin-top:22px;font-size:24px;line-height:1.4;color:var(--tenue);max-width:560px}
+#banner .pie{position:absolute;left:84px;bottom:52px;font:400 18px "Plex Mono";color:var(--tenue)}
+#banner .tel{position:absolute;right:96px;top:46px;width:330px;border-radius:38px;border:10px solid var(--tinta);overflow:hidden;box-shadow:0 30px 60px rgba(23,23,21,.18)}
+#banner .tel img{display:block;width:100%}
+#banner .linea{position:absolute;left:0;right:0;bottom:0;height:10px;background:var(--marca)}
+/* ---------- capturas 1080 × 1920 ---------- */
+.cap{width:1080px;height:1920px;background:var(--papel)}
+.cap .tit{position:absolute;left:84px;right:84px;top:110px;font-size:76px;font-weight:700;line-height:1.06;letter-spacing:-.02em}
+.cap .tit u{text-decoration:none;box-shadow:inset 0 -18px 0 var(--marca)}
+.cap .tel{position:absolute;left:50%;transform:translateX(-50%);top:430px;width:640px;border-radius:64px;border:16px solid var(--tinta);overflow:hidden;background:var(--papel);box-shadow:0 40px 90px rgba(23,23,21,.16)}
+.cap .tel img{display:block;width:100%}
+.cap .pie{position:absolute;left:84px;bottom:64px;font:400 26px "Plex Mono";color:var(--tenue)}
+.cap .pie b{color:var(--tinta);font-weight:600}
+.cap .linea{position:absolute;left:0;right:0;bottom:0;height:14px;background:var(--marca)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="k" viewBox="0 0 100 100">
+    <polygon points="77,22 51,50 77,78" fill="#F5C943"/>
+    <polygon points="25,22 42,22 42,78 25,78" fill="#FFFFFF"/>
+    <polygon points="51,22 77,22 51,50 77,78 51,78" fill="#FFFFFF"/>
+  </symbol>
+</svg>
+
+<!-- icono: a sangre, sin esquinas redondas ni transparencia; la tienda pone su máscara -->
+<div class="pieza" id="icono"><svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#171715"/><g transform="translate(-1 0)"><use href="#k" width="100" height="100"/></g></svg></div>
+
+<div class="pieza" id="banner">
+  <div class="izq">
+    <div class="fila"><svg viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#171715"/><use href="#k"/></svg><h1>KYWO</h1></div>
+    <p class="lema">Can you still <u>get out?</u></p>
+    <p class="sub">Every trending Solana pool, read before you tap: depth, demand and who is selling. It warns you when your exit gets worse.</p>
+  </div>
+  <p class="pie">Built for Seeker · Powered by CoinGecko API</p>
+  <div class="tel"><img src="p1-lista-seeker.png" alt=""></div>
+  <div class="linea"></div>
+</div>
+
+<div class="pieza cap" id="c1"><h2 class="tit">Every trending Solana pool, <u>already read.</u></h2>
+  <div class="tel"><img src="p1-lista-seeker.png" alt=""></div><p class="pie"><b>KYWO</b> · Know your way out</p><div class="linea"></div></div>
+<div class="pieza cap" id="c2"><h2 class="tit">Every finding says <u>where it came from.</u></h2>
+  <div class="tel"><img src="p2-detalle.png" alt=""></div><p class="pie"><b>KYWO</b> · Powered by CoinGecko API</p><div class="linea"></div></div>
+<div class="pieza cap" id="c3"><h2 class="tit">Your SKR, <u>read like any exit.</u></h2>
+  <div class="tel"><img src="p3-skr.png" alt=""></div><p class="pie"><b>KYWO</b> · Built for Seeker</p><div class="linea"></div></div>
+<div class="pieza cap" id="c4"><h2 class="tit">Sign once. <u>Nothing moves.</u></h2>
+  <div class="tel"><img src="p4-firma.png" alt=""></div><p class="pie"><b>KYWO</b> · Seeker Connect · Mobile Wallet Adapter</p><div class="linea"></div></div>
+<div class="pieza cap" id="c5"><h2 class="tit">It tells you when <u>your exit gets worse.</u></h2>
+  <div class="tel"><img src="p5-aviso.png" alt=""></div><p class="pie"><b>KYWO</b> · Checks about every 30 minutes</p><div class="linea"></div></div>
+
+<script>
+  const p = new URLSearchParams(location.search).get("p") || "banner";
+  document.getElementById(p).classList.add("activa");
+</script>
+</body>
+</html>

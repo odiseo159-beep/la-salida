@@ -119,7 +119,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
 </style>
 </head>
 <body>
-<div id="root" data-composition-id="main" data-start="0" data-duration="165"
+<div id="root" data-composition-id="main" data-start="0" data-duration="180"
      data-width="1920" data-height="1080" data-spring="firme" data-layout-allow-overflow>
 
   <!-- A · 0–14 · el dolor dicho, el dolor medido, la pregunta -->
@@ -269,55 +269,76 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
     </div>
   </section>
 
-  <!-- F · 124–148 · los límites, de frente -->
-  <section class="mf-scene" data-in="114" data-out="138">
+  <!-- S · lo propio de Seeker: SKR y el Genesis Token, leídos en mainnet -->
+  <section class="mf-scene" data-in="114" data-out="129">
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
+    
+      <div class="tel">
+        <div class="tel-z" data-t0="114" data-dur="15" data-zoom-kf='[[0,1,0,30],[1.3,1,0,30],[1.9,1.5,0,28],[3,1.5,0,28],[3.4,1,0,10],[3.9,1.5,0,10],[7.4,1.5,0,10],[7.9,1,0,10],[10.6,1,0,3],[11.2,1.6,0,3],[15,1.6,0,3]]'>
+          <video id="v-s" src="clips/s.mp4" data-start="114" data-duration="15"
+                 data-track-index="1" muted playsinline></video>
+        </div>
+      </div>
+    <span class="atrib-esq mono" data-leer="no">Powered by Coingecko API</span>
+    <div class="col">
+      <p class="rot"><span class="marca" data-marca="115"><span class="w" data-in="114.40">Built</span> <span class="w" data-in="114.48">for</span> <span class="w" data-in="114.55">Seeker.</span></span></p>
+      <p class="sub" data-in="115.3">Connect, and it reads your wallet on Solana mainnet: your SKR, and
+         whether it holds a Seeker Genesis Token.</p>
+      <p class="rot" data-in="117.6"><span class="w" data-in="117.60">SKR’s</span> <span class="w" data-in="117.67">own</span> <span class="w" data-in="117.75">exit,</span> <span class="marca" data-marca="118.6"><span class="w" data-in="118.00">read</span> <span class="w" data-in="118.08">the</span> <span class="w" data-in="118.15">same</span> <span class="w" data-in="118.22">way.</span></span></p>
+      <p class="rot" data-in="122"><span class="w" data-in="122.00">Sign,</span> <span class="w" data-in="122.08">and</span> <span class="w" data-in="122.15">a</span> <span class="w" data-in="122.22">Genesis</span> <span class="w" data-in="122.30">Token</span> <span class="marca" data-marca="123.2"><span class="w" data-in="122.50">proves</span> <span class="w" data-in="122.58">it’s</span> <span class="w" data-in="122.65">a</span> <span class="w" data-in="122.72">Seeker.</span></span></p>
+      <p class="sub" data-in="123.8">One token, one wallet. This one has none, so it says so.</p>
+    </div>
+  </section>
+
+  <!-- F · los límites, de frente -->
+  <section class="mf-scene" data-in="129" data-out="153">
     <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     <span class="atrib-esq mono" data-leer="no">Powered by Coingecko API</span>
     <div class="lim">
-      <h2><span class="w" data-in="115.20">Liquidity</span> <span class="w" data-in="115.26">events</span> <span class="w" data-in="115.32">exist</span> <span class="w" data-in="115.38">for</span> <span class="w" data-in="115.44">PumpSwap</span> <span class="w" data-in="115.50">and</span> <span class="w" data-in="115.56">Meteora</span> <span class="w" data-in="115.62">DAMM</span> <span class="w" data-in="115.68">v2</span> <span class="marca" data-marca="116.4"><span class="w" data-in="115.80">only.</span></span></h2>
-      <p class="nota" data-in="119">That is the API's limit, not a shortcut: <span data-cifra="13,119.4,0.9,0">0</span> of today's
+      <h2><span class="w" data-in="130.20">Liquidity</span> <span class="w" data-in="130.26">events</span> <span class="w" data-in="130.32">exist</span> <span class="w" data-in="130.38">for</span> <span class="w" data-in="130.44">PumpSwap</span> <span class="w" data-in="130.50">and</span> <span class="w" data-in="130.56">Meteora</span> <span class="w" data-in="130.62">DAMM</span> <span class="w" data-in="130.68">v2</span> <span class="marca" data-marca="131.4"><span class="w" data-in="130.80">only.</span></span></h2>
+      <p class="nota" data-in="134">That is the API's limit, not a shortcut: <span data-cifra="13,134.4,0.9,0">0</span> of today's
          20 trending Solana pools are on a DEX it covers. The app says so on the pool
          it cannot read, instead of leaving a gap.</p>
       <div class="nos">
         <!-- cada píldora cae con su frase de la voz: «never swaps», «never holds your keys»,
              «never tells you what to do» -->
-        <span class="no" data-golpe="131.2,0.5,0">No swap</span>
-        <span class="no" data-golpe="132.4,0.5,0">No custody</span>
-        <span class="no" data-golpe="133.8,0.5,0">No advice</span>
+        <span class="no" data-golpe="146.2,0.5,0">No swap</span>
+        <span class="no" data-golpe="147.4,0.5,0">No custody</span>
+        <span class="no" data-golpe="148.8,0.5,0">No advice</span>
       </div>
     </div>
   </section>
 
   <!-- G · 148–166 · se corre desde el README -->
-  <section class="mf-scene" data-in="138" data-out="156">
+  <section class="mf-scene" data-in="153" data-out="171">
     <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     <div class="term">
-      <div class="l mono" data-in="139"><span class="p">$</span> <span class="c">git clone https://github.com/odiseo159-beep/la-salida</span></div>
-      <div class="l mono" data-in="140.6"><span class="p">$</span> <span class="c">cd la-salida/proxy &amp;&amp; node src/server.js</span></div>
-      <div class="l mono o" data-in="141.04999999999998" data-leer="no">KYWO proxy listening on 0.0.0.0:8787</div>
-      <div class="l mono o" data-in="141.49999999999997" data-leer="no">data source: geckoterminal_publica</div>
-      <div class="l mono o" data-in="141.94999999999996" data-leer="no">Analyst key: no (public data mode)</div>
-      <div class="l mono o" data-in="142.39999999999995" data-leer="no">[poller] off (POLLER_MINUTOS is not set)</div>
-      <div class="l mono" data-in="143.89999999999995"><span class="p">$</span> <span class="c">curl localhost:8787/v1/lista</span></div>
-      <div class="l mono o" data-in="145.19999999999996" data-leer="no">{"fuente":"trending","pools":[{"pool":{"address":"FVGTd1d9B14Pru6siQvPaHtA ...</div></div>
-    <p class="termcap"><span class="w" data-in="148.60">Clone</span> <span class="w" data-in="148.69">it.</span> <span class="w" data-in="148.78">Two</span> <span class="w" data-in="148.87">commands.</span> <span class="marca" data-marca="149.9"><span class="w" data-in="149.20">No</span> <span class="w" data-in="149.29">npm</span> <span class="w" data-in="149.38">install.</span></span></p>
+      <div class="l mono" data-in="154"><span class="p">$</span> <span class="c">git clone https://github.com/odiseo159-beep/la-salida</span></div>
+      <div class="l mono" data-in="155.6"><span class="p">$</span> <span class="c">cd la-salida/proxy &amp;&amp; node src/server.js</span></div>
+      <div class="l mono o" data-in="156.04999999999998" data-leer="no">KYWO proxy listening on 0.0.0.0:8787</div>
+      <div class="l mono o" data-in="156.49999999999997" data-leer="no">data source: geckoterminal_publica</div>
+      <div class="l mono o" data-in="156.94999999999996" data-leer="no">Analyst key: no (public data mode)</div>
+      <div class="l mono o" data-in="157.39999999999995" data-leer="no">[poller] off (POLLER_MINUTOS is not set)</div>
+      <div class="l mono" data-in="158.89999999999995"><span class="p">$</span> <span class="c">curl localhost:8787/v1/lista</span></div>
+      <div class="l mono o" data-in="160.19999999999996" data-leer="no">{"fuente":"trending","pools":[{"pool":{"address":"FVGTd1d9B14Pru6siQvPaHtA ...</div></div>
+    <p class="termcap"><span class="w" data-in="163.60">Clone</span> <span class="w" data-in="163.69">it.</span> <span class="w" data-in="163.78">Two</span> <span class="w" data-in="163.87">commands.</span> <span class="marca" data-marca="164.9"><span class="w" data-in="164.20">No</span> <span class="w" data-in="164.29">npm</span> <span class="w" data-in="164.38">install.</span></span></p>
   </section>
 
   <!-- H · 166–175 · cierre -->
-  <section class="mf-scene" data-in="156" data-out="165">
+  <section class="mf-scene" data-in="171" data-out="180">
     <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     <div class="fin">
-      <svg id="logo-h" data-t0="156.3" viewBox="0 0 100 100" aria-hidden="true">
+      <svg id="logo-h" data-t0="171.3" viewBox="0 0 100 100" aria-hidden="true">
         <rect class="lr" width="100" height="100" rx="22" fill="#171715" opacity="0"/>
         <polygon class="ln" points="77,22 51,50 77,78" fill="#F5C943" opacity="0"/>
         <polygon class="lb" points="25,22 42,22 42,78 25,78" fill="#FFFFFF" opacity="0"/>
         <polygon class="lp" points="51,22 77,22 51,50 77,78 51,78" fill="#FFFFFF" opacity="0"/>
       </svg>
-      <h2 data-in="157.2">KYWO</h2>
-      <p class="lema" data-in="157.6">Know your way out</p>
-      <p class="donde mono" data-in="158" data-leer="no">github.com/odiseo159-beep/la-salida</p>
-      <p class="apk" data-in="158.6">Installable APK in Releases</p>
-      <span class="atrib-fin mono" data-in="158.6" data-leer="no">Powered by Coingecko API</span>
+      <h2 data-in="172.2">KYWO</h2>
+      <p class="lema" data-in="172.6">Know your way out</p>
+      <p class="donde mono" data-in="173" data-leer="no">github.com/odiseo159-beep/la-salida</p>
+      <p class="apk" data-in="173.6">Installable APK in Releases</p>
+      <span class="atrib-fin mono" data-in="173.6" data-leer="no">Powered by Coingecko API</span>
     </div>
   </section>
 </div>

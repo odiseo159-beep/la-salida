@@ -96,6 +96,42 @@ data carries the attribution the proxy sends. Each finding names its endpoint an
 - **What only a phone does.** Signing starts a WorkManager check every 30 minutes and a
   local notification when a watched pool gets worse; tapping the notification opens the app.
 
+### Built for Seeker: SKR and the Seeker Genesis Token
+
+The wallet signs on devnet, but a public key is the same on every cluster, so the proxy reads
+what the wallet holds **on Solana mainnet**, where SKR and the Genesis Token live. Two RPC
+calls with `fetch`, no dependencies: [`proxy/src/seeker.js`](proxy/src/seeker.js).
+
+- **Your SKR, read like any exit.** Connecting shows a *Seeker* card with your SKR balance
+  (`getTokenAccountsByOwner` for mint `SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3`), valued
+  with the CoinGecko API through SKR's deepest pool. **"Can I get out with my SKR?"** sets the
+  question's amount to what your SKR are worth and opens SKR's own exit reading — the same
+  findings as any pool (on 15 December: the 10 largest wallets held 61.7% of SKR).
+- **Seeker verified, the way Solana Mobile recommends.** A Seeker Genesis Token is a
+  Token-2022 mint whose `tokenGroupMember` extension points to the group
+  `GT22s89nU4iWFkNXj1Bw6uYhJJWDRPpShHt4Bk8f99Te`; joining that group needs the group
+  authority's signature, so membership is the proof (the same check as
+  `@solana-mobile/skr-genesis-token`). When you **sign your watchlist**, the signature proves
+  you control the wallet, and the proxy then checks it holds a Genesis Token and that **the
+  same mint has not already verified another wallet**. Only then is the row marked
+  `genesis`, and the card says *Seeker verified*.
+- **Honest by default.** With Solana's Fake Wallet the wallet holds neither, and the card
+  says so ("No Seeker Genesis Token in this wallet", "No SKR in this wallet") instead of
+  pretending. If mainnet does not answer, the watchlist is still saved and the reason is
+  returned (`mainnet_no_responde`). `npm run verificar` covers all four cases offline with
+  real ed25519 signatures ([`tools/verificar-seeker.mjs`](proxy/tools/verificar-seeker.mjs)).
+
+```bash
+curl "https://la-salida-production.up.railway.app/v1/billetera?direccion=<your public key>"
+```
+
+### Ready for the dApp Store
+
+[`dapp-store/`](dapp-store/LISTING.md) holds the submission kit: icon, banner, five 9:16
+screenshots, the listing texts within the portal's limits, and the
+[privacy policy](docs/privacy.md) and [terms](docs/terms.md) the portal links to. What is left
+needs a person — publisher KYC and a publishing wallet with SOL — and is listed there.
+
 ---
 
 ## What it measures, and where every number comes from
@@ -216,6 +252,7 @@ GET /v1/semilla
 GET  /v1/watchlist/mensaje?direccion=<base58>&pools=<a,b,c>
 POST /v1/watchlist              { direccion, pools, fecha, firma }
 GET  /v1/watchlist?direccion=<base58>
+GET  /v1/billetera?direccion=<base58>   SKR balance and Seeker Genesis Token, on mainnet
 ```
 
 Try it:

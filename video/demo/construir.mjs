@@ -231,9 +231,10 @@ const B = {
   C: { in: 29, out: 54 },
   D: { in: 54, out: 88 },
   E: { in: 88, out: 114 },
-  F: { in: 114, out: 138 },
-  G: { in: 138, out: 156 },
-  H: { in: 156, out: 165 },
+  S: { in: 114, out: 129 },  // lo propio de Seeker: SKR y Genesis Token
+  F: { in: 129, out: 153 },
+  G: { in: 153, out: 171 },
+  H: { in: 171, out: 180 },
 };
 const DUR = B.H.out;
 
@@ -250,6 +251,9 @@ const ZOOM = {
       [23.4, 1, 0, 94], [24.0, 1.5, 0, 94], [25.4, 1.5, 0, 94], [26.0, 1, 0, 94],
       [27.7, 1, 0, 10], [28.3, 1.5, 0, 10], [31.4, 1.5, 0, 10], [32.0, 1, 0, 88],
       [32.6, 1.5, 0, 88], [34, 1.5, 0, 88]],
+  // s: la tarjeta Seeker (local 1.3–3.4), la salida de SKR (3.4), la firma (7.9) y el aviso (10.9).
+  s: [[0, 1, 0, 30], [1.3, 1, 0, 30], [1.9, 1.5, 0, 28], [3.0, 1.5, 0, 28], [3.4, 1, 0, 10],
+      [3.9, 1.5, 0, 10], [7.4, 1.5, 0, 10], [7.9, 1, 0, 10], [10.6, 1, 0, 3], [11.2, 1.6, 0, 3], [15, 1.6, 0, 3]],
   e: [[0, 1, 0, 3], [0.6, 1, 0, 3], [1.2, 1.6, 0, 3], [4.4, 1.6, 0, 3], [5.0, 1, 0, 30],
       [6.2, 1, 0, 30], [6.9, 1.5, 0, 30], [16.4, 1.5, 0, 30], [17.2, 1, 0, 30], [26, 1, 0, 30]],  // quieto al final: ahí corta el silencio
 };
@@ -563,7 +567,22 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
     </div>
   </section>
 
-  <!-- F · 124–148 · los límites, de frente -->
+  <!-- S · lo propio de Seeker: SKR y el Genesis Token, leídos en mainnet -->
+  <section class="mf-scene" data-in="${B.S.in}" data-out="${B.S.out}">
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
+    ${telefono("s", B.S)}
+    <span class="atrib-esq mono" data-leer="no">${esc(atrib)}</span>
+    <div class="col">
+      <p class="rot">${marcado(palabras("Built for Seeker.", B.S.in + 0.4), B.S.in + 1.0)}</p>
+      <p class="sub" data-in="${B.S.in + 1.3}">Connect, and it reads your wallet on Solana mainnet: your SKR, and
+         whether it holds a Seeker Genesis Token.</p>
+      <p class="rot" data-in="${B.S.in + 3.6}">${palabras("SKR’s own exit,", B.S.in + 3.6)} ${marcado(palabras("read the same way.", B.S.in + 4.0), B.S.in + 4.6)}</p>
+      <p class="rot" data-in="${B.S.in + 8.0}">${palabras("Sign, and a Genesis Token", B.S.in + 8.0)} ${marcado(palabras("proves it’s a Seeker.", B.S.in + 8.5), B.S.in + 9.2)}</p>
+      <p class="sub" data-in="${B.S.in + 9.8}">One token, one wallet. This one has none, so it says so.</p>
+    </div>
+  </section>
+
+  <!-- F · los límites, de frente -->
   <section class="mf-scene" data-in="${B.F.in}" data-out="${B.F.out}">
     <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     <span class="atrib-esq mono" data-leer="no">${esc(atrib)}</span>
@@ -656,6 +675,8 @@ const NARRACION = [
     it is. Tap it and the app opens. After this it checks about every thirty minutes in the
     background, and it only speaks up when something got worse.`],
 
+  ["05-s", B.S, `Built for Seeker. Connect, and it reads your wallet on mainnet: your SKR, and your
+    Genesis Token. Sign, and the Genesis Token proves it is a Seeker.`],
   ["06-f", B.F, `One limit, up front: liquidity events exist for PumpSwap and Meteora DAMM v2
     only. That is the API's boundary, not a shortcut, and today it covers ${conEventos} of the
     ${pools.length} trending pools. Where it cannot read, the app says so. It never swaps,

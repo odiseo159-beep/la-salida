@@ -68,6 +68,33 @@ datos lleva la atribución que manda el proxy. Cada hallazgo nombra su endpoint 
   minutos y una notificación local cuando un pool vigilado empeora; tocar la notificación
   abre la app.
 
+### Hecha para Seeker: SKR y el Seeker Genesis Token
+
+La billetera firma en devnet, pero la llave pública es la misma en todas las redes: el proxy
+lee lo que la billetera tiene **en Solana mainnet**, donde viven SKR y el Genesis Token. Dos
+llamadas RPC con `fetch`, sin dependencias: [`proxy/src/seeker.js`](proxy/src/seeker.js).
+
+- **Tus SKR, leídos como cualquier salida.** Al conectar aparece una tarjeta *Seeker* con tu
+  saldo de SKR, valorado con la API de CoinGecko por el pool más profundo de SKR.
+  **«¿Puedo salir con mis SKR?»** pone en la pregunta lo que valen tus SKR y abre la lectura de
+  salida del propio SKR, con los mismos hallazgos que cualquier pool.
+- **Seeker verificado, como lo recomienda Solana Mobile.** Un Genesis Token es una mint de
+  Token-2022 cuya extensión `tokenGroupMember` apunta al grupo
+  `GT22s89nU4iWFkNXj1Bw6uYhJJWDRPpShHt4Bk8f99Te`. Al **firmar tu watchlist**, la firma prueba
+  que controlas la billetera; el proxy revisa que tenga un Genesis Token y que **esa mint no
+  haya verificado ya otra billetera**. Solo entonces la tarjeta dice *Seeker verificado*.
+- **Sin inventar.** Con la Fake Wallet de Solana la billetera no tiene ninguno de los dos, y la
+  tarjeta lo dice. Si mainnet no contesta, la watchlist se guarda igual y se dice por qué.
+  `npm run verificar` cubre los cuatro casos sin red, con firmas ed25519 reales.
+
+### Lista para la dApp Store
+
+[`dapp-store/`](dapp-store/LISTING.md) tiene el kit de envío: ícono, banner, cinco capturas
+9:16, los textos de la ficha dentro de los límites del portal, y la
+[política de privacidad](docs/privacy.md) y los [términos](docs/terms.md). Lo que falta lo
+tiene que hacer una persona —el KYC del publicador y una billetera de publicación con SOL— y
+está listado ahí.
+
 ---
 
 ## Qué mide, y de dónde sale cada número
