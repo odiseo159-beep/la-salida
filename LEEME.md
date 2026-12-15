@@ -7,6 +7,8 @@ No es un rastreador de precios. El precio que ves en una pantalla supone que hay
 del otro lado dispuesto a comprarte. Cuando la liquidez se va, ese precio es ficción.
 KYWO mide lo otro: si la puerta sigue abierta.
 
+**Video de demostración (2:41):** https://youtu.be/FsVcGkg92AM
+
 <p align="center">
   <img src="docs/capturas/1-lista.png" width="200" alt="La lista de pools en tendencia de Solana, cada fila ya leída y marcada por nivel">
   <img src="docs/capturas/2-detalle.png" width="200" alt="USELESS / SOL en alarma: los vendedores pasaron de 55,9 % a 66,7 %, con el costo de salir con $1.000">

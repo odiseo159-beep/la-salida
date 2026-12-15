@@ -7,6 +7,8 @@ It is not a price tracker. The price on your screen assumes somebody on the othe
 willing to buy from you. When liquidity leaves, that price is fiction. KYWO measures
 the other thing: whether the door is still open.
 
+**Demo video (2:41):** https://youtu.be/FsVcGkg92AM
+
 <p align="center">
   <img src="docs/capturas/1-lista.png" width="200" alt="The list of trending Solana pools, each row already read and flagged by level">
   <img src="docs/capturas/2-detalle.png" width="200" alt="USELESS / SOL at alarm: sellers went from 55.9% to 66.7%, with the cost of a $1,000 exit">
