@@ -464,6 +464,9 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
 .fin h2{font-size:132px;font-weight:700;letter-spacing:-.035em}
 .fin .donde{font-size:40px;color:var(--mute)}
 .fin .apk{font-size:34px;color:var(--mute)}
+.fin .autor{font-size:32px;color:var(--ink);margin-top:34px}
+.fin .autor b{font-weight:600}
+.fin .redes{font-size:26px;color:var(--mute);margin-top:4px}
 .fin .atrib-fin{position:absolute;bottom:76px;font-size:28px;color:var(--mute)}
 </style>
 </head>
@@ -622,6 +625,8 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
       <p class="lema" data-in="${B.H.in + 1.6}">Know your way out</p>
       <p class="donde mono" data-in="${B.H.in + 2.0}" data-leer="no">github.com/odiseo159-beep/la-salida</p>
       <p class="apk" data-in="${B.H.in + 2.6}">Installable APK in Releases</p>
+      <p class="autor" data-in="${B.H.in + 3.4}">Built by <b>Daniel Francia</b> · Lima, Peru</p>
+      <p class="redes mono" data-in="${B.H.in + 3.8}" data-leer="no">X @Thecomodor159 · GitHub odiseo159-beep · LinkedIn daniel-francia-asencio</p>
       <span class="atrib-fin mono" data-in="${B.H.in + 2.6}" data-leer="no">${esc(atrib)}</span>
     </div>
   </section>
@@ -656,7 +661,7 @@ const alarma = fichas.find((f) => f.nivel === "alarma") ?? fichas[0];
 
 const NARRACION = [
   ["01-a", B.A, `Everyone sees the price. Nobody sees the exit. When sellers pile up, the last one
-    out gets the worst price. This hour, two in three traders were selling. Can you get out?`],
+    out gets the worst price. In the last hour, two in three traders on this pool were selling. Can you get out?`],
 
   ["02-b", B.B, `KYWO. Know Your Way Out. A native Android app for Seeker. It has already read every
     pool trending on Solana. Open one, and it tells you what it found, and where it read it.`],

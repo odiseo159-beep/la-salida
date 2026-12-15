@@ -4,9 +4,9 @@ GENERADO POR construir.mjs. Las cifras salen de datos/captura-*.json.
 
 | Bloque | Entra | Dur. | Pal. | Cabe a 150 ppm |
 |---|---|---|---|---|
-| 01-a | 0s | 14s | 32 | 12.8s ok |
+| 01-a | 0s | 14s | 37 | 14.8s APRETADO |
 
-> Everyone sees the price. Nobody sees the exit. When sellers pile up, the last one out gets the worst price. This hour, two in three traders were selling. Can you get out?
+> Everyone sees the price. Nobody sees the exit. When sellers pile up, the last one out gets the worst price. In the last hour, two in three traders on this pool were selling. Can you get out?
 
 | 02-b | 14s | 15s | 34 | 13.6s ok |
 

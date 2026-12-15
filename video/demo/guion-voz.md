@@ -22,7 +22,7 @@ El texto ya está escrito para que la voz lo lea bien: cifras en letras, «DAMM 
 
 **01-a** · 0:00 · tope 14 s
 
-Everyone sees the price. Nobody sees the exit. When sellers pile up, the last one out gets the worst price. This hour, two in three traders were selling. Can you get out?
+Everyone sees the price. Nobody sees the exit. When sellers pile up, the last one out gets the worst price. In the last hour, two in three traders on this pool were selling. Can you get out?
 
 [Cuatro golpes, con una pausa corta entre cada uno. En pantalla: la primera frase entra a los 0 s, «When sellers pile up» a los 3,8 s, el 66,7 % a los 7,6 s y «Can I still get out?» a los 12 s. «Two in three» es 14 vendedores contra 7 compradores en la última hora: dos de cada tres, exacto.]
 
