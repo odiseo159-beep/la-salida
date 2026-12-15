@@ -13,7 +13,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,7 +39,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -41,6 +52,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.la_salida.aviso.Avisos
 import com.la_salida.datos.Mensaje
 import com.la_salida.ui.Idioma
+import com.la_salida.ui.ARRANQUE_MINIMO_MS
+import com.la_salida.ui.PantallaDeArranque
 import com.la_salida.ui.PantallaSalida
 import com.la_salida.ui.Textos
 import com.la_salida.ui.theme.LaSalidaTheme
@@ -81,6 +94,19 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(Unit) { viewModel.cargarVigiladosLocales() }
 
+                // La pantalla de carga se queda lo que dura el logo y, si la red
+                // tarda, hasta que llega la lista; nunca más de 4,5 s. Saveable:
+                // girar el teléfono no la vuelve a mostrar.
+                var arrancando by rememberSaveable { mutableStateOf(true) }
+                val listaLista by rememberUpdatedState(salida.lista.isNotEmpty() || salida.error != null)
+                LaunchedEffect(arrancando) {
+                    if (!arrancando) return@LaunchedEffect
+                    delay(ARRANQUE_MINIMO_MS)
+                    var esperado = ARRANQUE_MINIMO_MS
+                    while (!listaLista && esperado < 4_500L) { delay(100); esperado += 100 }
+                    arrancando = false
+                }
+
                 // Con un pool abierto, el detalle reemplaza la lista en el
                 // mismo sitio. Sin esto, el boton atras de Android cerraba la
                 // APP en vez del detalle: el reflejo de cualquiera en Android,
@@ -89,6 +115,7 @@ class MainActivity : ComponentActivity() {
                 // tienta apretar atras.
                 BackHandler(enabled = salida.poolAbierto != null) { viewModel.cerrarPool() }
 
+                Box(Modifier.fillMaxSize()) {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     bottomBar = {
@@ -130,6 +157,12 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 SeekerConnectDialogs(viewModel.dialogs)
+                AnimatedVisibility(
+                    visible = arrancando,
+                    enter = fadeIn(tween(0)),
+                    exit = fadeOut(tween(380)),
+                ) { PantallaDeArranque() }
+                }
             }
         }
     }
@@ -202,7 +235,10 @@ private fun BarraDeBilletera(
     onDisconnect: () -> Unit,
 ) {
     val es = idioma == Idioma.ES
-    Column(Modifier.background(MaterialTheme.colorScheme.background).navigationBarsPadding()) {
+    Column(
+        Modifier.background(MaterialTheme.colorScheme.background).navigationBarsPadding()
+            .animateContentSize(tween(220)),
+    ) {
         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),

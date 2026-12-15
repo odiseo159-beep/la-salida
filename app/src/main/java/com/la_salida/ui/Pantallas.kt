@@ -18,6 +18,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -111,99 +119,119 @@ fun PantallaSalida(
     // Lo pegado sobrevive a entrar y salir del detalle, que reemplaza la lista.
     var token by rememberSaveable { mutableStateOf("") }
 
-    if (estado.poolAbierto != null) {
-        // Con "Enter" de un teclado fisico, soltar el foco lo pasa al primer campo
-        // de la pantalla —el monto— y el teclado se vuelve a abrir justo cuando
-        // ese campo desaparece. Por eso se cierra otra vez, ya desde el detalle.
-        val vista = LocalView.current
-        val ventana = LocalActivity.current?.window
-        LaunchedEffect(Unit) {
-            ventana?.let {
-                WindowCompat.getInsetsController(it, vista).hide(WindowInsetsCompat.Type.ime())
-            }
-        }
-        DetalleDelPool(estado, idioma, onCerrarPool, onAlternarVigilado, modifier)
-        return
-    }
-
     val es = idioma == Idioma.ES
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = MARGEN, end = MARGEN, top = 20.dp, bottom = 20.dp),
-    ) {
-        // La cabecera se va con el scroll: con la lista delante, lo que hace
-        // falta son filas.
-        item(key = "pregunta") { Pregunta(estado.posicionUsd, idioma, onCambiarPosicion) }
-        item(key = "token") { CampoToken(token, { token = it }, idioma, abrirToken) }
-        seeker?.let { s ->
-            item(key = "seeker") {
-                TarjetaSeeker(s, verificacion, idioma) { foco.clearFocus(); onSalirConSkr() }
-            }
-        }
-        item(key = "queMira") {
-            Text(
-                Textos.queMira(idioma),
-                style = MaterialTheme.typography.bodySmall,
-                color = TextoTenue,
-                modifier = Modifier.padding(top = 12.dp),
-            )
-        }
-        estado.error?.let {
-            item(key = "error") { RenglonDeError(Textos.mensaje(it, idioma)) }
-        }
-        item(key = "fuentes") {
-            SelectorDeFuente(estado.fuente, idioma) { foco.clearFocus(); onCambiarFuente(it) }
-        }
+    // La lista recuerda dónde ibas: volver del detalle te deja en la misma fila.
+    val listaEstado = rememberLazyListState()
 
-        if (estado.cargandoLista) {
-            item(key = "cargando") { Cargando() }
-            return@LazyColumn
-        }
-        if (estado.lista.isEmpty()) {
-            // Con un error arriba ya esta dicho por que no hay filas.
-            if (estado.error == null) item(key = "vacia") {
-                Text(
-                    when {
-                        // Una lista de vigilados vacía no es un fallo: es que
-                        // todavía no has marcado nada. Mandar a buscar un
-                        // problema que no existe sería peor que callar.
-                        estado.fuente == FUENTE_VIGILADOS ->
-                            if (es) "No vigilas ningún pool. Abre uno, toca «Vigilar este pool» y firma la lista."
-                            else "You are not watching any pool. Open one, tap “Watch this pool” and sign the list."
-                        else ->
-                            if (es) "No llegó ningún pool. Toca otra pestaña para volver a pedir."
-                            else "No pools came back. Tap another tab to ask again."
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextoTenue,
-                    modifier = Modifier.padding(vertical = 24.dp),
-                )
+    // Lista y detalle se cruzan en vez de saltar: el detalle entra un poco desde la
+    // derecha, y al volver la lista entra un poco desde la izquierda.
+    AnimatedContent(
+        targetState = estado.poolAbierto != null,
+        transitionSpec = {
+            val lado = if (targetState) 1 else -1
+            (fadeIn(tween(240, delayMillis = 60)) +
+                slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { lado * it / 12 }) togetherWith
+                fadeOut(tween(120))
+        },
+        label = "lista-detalle",
+    ) { abierto ->
+        if (abierto) {
+            // Con "Enter" de un teclado fisico, soltar el foco lo pasa al primer campo
+            // de la pantalla —el monto— y el teclado se vuelve a abrir justo cuando
+            // ese campo desaparece. Por eso se cierra otra vez, ya desde el detalle.
+            val vista = LocalView.current
+            val ventana = LocalActivity.current?.window
+            LaunchedEffect(Unit) {
+                ventana?.let {
+                    WindowCompat.getInsetsController(it, vista).hide(WindowInsetsCompat.Type.ime())
+                }
             }
-            return@LazyColumn
-        }
-
-        items(estado.lista, key = { it.direccion }) { pool ->
-            FilaDePool(
-                pool = pool,
-                posicionUsd = estado.posicionUsd,
-                vigilado = estado.fuente != FUENTE_VIGILADOS && pool.direccion in estado.vigilados,
-                idioma = idioma,
-                onClick = { abrirPool(pool.direccion) },
-            )
-        }
-        item(key = "pie") {
-            Column(Modifier.padding(top = 20.dp)) {
-                // Si el proxy no tiene llave Analyst, decirlo y no fingir que la
-                // lectura está completa. En gris: el ámbar es para los pools.
-                if (estado.llaveAnalyst == false && estado.sinLlaveFalta.isNotEmpty()) {
+            DetalleDelPool(estado, idioma, onCerrarPool, onAlternarVigilado, modifier)
+        } else {
+            LazyColumn(
+                state = listaEstado,
+                modifier = modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = MARGEN, end = MARGEN, top = 20.dp, bottom = 20.dp),
+            ) {
+                // La cabecera se va con el scroll: con la lista delante, lo que hace
+                // falta son filas.
+                item(key = "pregunta") { Pregunta(estado.posicionUsd, idioma, onCambiarPosicion) }
+                item(key = "token") { CampoToken(token, { token = it }, idioma, abrirToken) }
+                seeker?.let { s ->
+                    item(key = "seeker") {
+                        Box(Modifier.animateItem()) {
+                            TarjetaSeeker(s, verificacion, idioma) { foco.clearFocus(); onSalirConSkr() }
+                        }
+                    }
+                }
+                item(key = "queMira") {
                     Text(
-                        if (es) "Sin llave Analyst no se leen los retiros de liquidez ni la concentración."
-                        else "Without an Analyst key, liquidity removals and concentration are not read.",
+                        Textos.queMira(idioma),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextoTenue,
+                        modifier = Modifier.padding(top = 12.dp),
                     )
                 }
-                RenglonDeAtribucion(estado.atribucion)
+                estado.error?.let {
+                    item(key = "error") { RenglonDeError(Textos.mensaje(it, idioma)) }
+                }
+                item(key = "fuentes") {
+                    SelectorDeFuente(estado.fuente, idioma) { foco.clearFocus(); onCambiarFuente(it) }
+                }
+
+                if (estado.cargandoLista) {
+                    item(key = "cargando") { Cargando() }
+                    return@LazyColumn
+                }
+                if (estado.lista.isEmpty()) {
+                    // Con un error arriba ya esta dicho por que no hay filas.
+                    if (estado.error == null) item(key = "vacia") {
+                        Text(
+                            when {
+                                // Una lista de vigilados vacía no es un fallo: es que
+                                // todavía no has marcado nada. Mandar a buscar un
+                                // problema que no existe sería peor que callar.
+                                estado.fuente == FUENTE_VIGILADOS ->
+                                    if (es) "No vigilas ningún pool. Abre uno, toca «Vigilar este pool» y firma la lista."
+                                    else "You are not watching any pool. Open one, tap “Watch this pool” and sign the list."
+                                else ->
+                                    if (es) "No llegó ningún pool. Toca otra pestaña para volver a pedir."
+                                    else "No pools came back. Tap another tab to ask again."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextoTenue,
+                            modifier = Modifier.padding(vertical = 24.dp),
+                        )
+                    }
+                    return@LazyColumn
+                }
+
+                items(estado.lista, key = { it.direccion }) { pool ->
+                    Box(Modifier.animateItem()) {
+                        FilaDePool(
+                            pool = pool,
+                            posicionUsd = estado.posicionUsd,
+                            vigilado = estado.fuente != FUENTE_VIGILADOS && pool.direccion in estado.vigilados,
+                            idioma = idioma,
+                            onClick = { abrirPool(pool.direccion) },
+                        )
+                    }
+                }
+                item(key = "pie") {
+                    Column(Modifier.padding(top = 20.dp)) {
+                        // Si el proxy no tiene llave Analyst, decirlo y no fingir que la
+                        // lectura está completa. En gris: el ámbar es para los pools.
+                        if (estado.llaveAnalyst == false && estado.sinLlaveFalta.isNotEmpty()) {
+                            Text(
+                                if (es) "Sin llave Analyst no se leen los retiros de liquidez ni la concentración."
+                                else "Without an Analyst key, liquidity removals and concentration are not read.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextoTenue,
+                            )
+                        }
+                        RenglonDeAtribucion(estado.atribucion)
+                    }
+                }
             }
         }
     }

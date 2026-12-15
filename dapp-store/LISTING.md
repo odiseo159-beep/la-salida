@@ -15,7 +15,7 @@ upload. Requirements checked against the Solana Mobile docs
 | Signed with a release key, separate from any Google Play key | ✅ `CN=La Salida, OU=SimplifAI, O=SimplifAI SAC` · cert SHA-256 `3ffc83fe04452f0b39bb58bc5f85658918f0af36dec56da0b4c5cb7b0840a0bf` (there is no Play build) |
 | Supports `arm64-v8a` | ✅ Pure Kotlin, no native libraries, so it runs on every ABI |
 | Package name | `com.la_salida` — **it cannot be changed after the first submission** |
-| Version | `versionName 1.1`, `versionCode 2`; each update needs a higher `versionCode` |
+| Version | `versionName 1.2`, `versionCode 3`; each update needs a higher `versionCode` |
 | Under 2 GB | ✅ about 2 MB |
 
 Check it yourself: `apksigner verify --print-certs app-release.apk`

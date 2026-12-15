@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Android 12+ pone su propia pantalla de inicio con el ícono antes de que la app
+      dibuje nada. Aquí va vacía y blanca: el logo lo arma PantallaDeArranque, y con
+      el ícono del sistema delante el logo se veía dos veces.
+    -->
+    <style name="Theme.LaSalida" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fondo</item>
+        <item name="android:statusBarColor">@color/fondo</item>
+        <item name="android:navigationBarColor">@color/fondo</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowSplashScreenBackground">@color/fondo</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/arranque_vacio</item>
+    </style>
+</resources>

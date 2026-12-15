@@ -486,7 +486,7 @@ object Textos {
                 if (es) "Watchlist firmada: ${m.numero} ${if (m.numero == 1) "pool" else "pools"}."
                 else "Watchlist signed: ${m.numero} ${if (m.numero == 1) "pool" else "pools"}."
             "revisando" ->
-                if (es) "Revisando ${m.numero} pools…" else "Checking ${m.numero} pools…"
+                if (es) "Revisando ${m.numero} ${if (m.numero == 1) "pool" else "pools"}…" else "Checking ${m.numero} ${if (m.numero == 1) "pool" else "pools"}…"
 
             // Un id sin frase se enseña como id: es un fallo que no deberíamos
             // poder provocar, y esconderlo detrás de «algo salió mal» le quita

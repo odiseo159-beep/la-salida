@@ -1,6 +1,7 @@
 package com.la_salida.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -107,7 +108,14 @@ internal fun DetalleDelPool(
         val puerta = lectura.hallazgos.firstOrNull { it.id == "salida_vs_pool" && it.valor != null }
         val respuesta = Textos.respuesta(lectura.hallazgos, lectura.nivel, idioma)
 
+        // La lectura entra suave cuando llega, en vez de aparecer de golpe tras la rueda.
+        val aparece = remember(lectura) { Animatable(0f) }
+        LaunchedEffect(lectura) { aparece.animateTo(1f, tween(320, easing = FastOutSlowInEasing)) }
         LazyColumn(
+            modifier = Modifier.graphicsLayer {
+                alpha = aparece.value
+                translationY = (1f - aparece.value) * 12.dp.toPx()
+            },
             contentPadding = PaddingValues(start = MARGEN, end = MARGEN, top = 8.dp, bottom = 24.dp),
         ) {
             item(key = "respuesta") {
