@@ -1,1 +1,1 @@
-{"fuente":"trending","pools":[{"pool":{"address":"2SsqUyn6b56CVFYPuntD7Yjz9XMZVVjEq6CFySjof46c","name":"Blip /
+{"fuente":"trending","pools":[{"pool":{"address":"FVGTd1d9B14Pru6siQvPaHtAp1qmDKjthZgK6aBoU5r9","name":"SKYNET / ANTHRP","dex":"raydium","reserveUsd":108266.4528,"baseToken":"2s9ycNwMgVCB4SWtXmTu14w1ospd88MVYZdHLVEHLdVC"},"nivel":"info","medidoEn":"2026-12-15T04:16:24.639Z","hallazgos":[{"id":"presi

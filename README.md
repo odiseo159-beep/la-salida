@@ -7,6 +7,19 @@ It is not a price tracker. The price on your screen assumes somebody on the othe
 willing to buy from you. When liquidity leaves, that price is fiction. KYWO measures
 the other thing: whether the door is still open.
 
+<p align="center">
+  <img src="docs/capturas/1-lista.png" width="200" alt="The list of trending Solana pools, each row already read and flagged by level">
+  <img src="docs/capturas/2-detalle.png" width="200" alt="USELESS / SOL at alarm: sellers went from 55.9% to 66.7%, with the cost of a $1,000 exit">
+  <img src="docs/capturas/3-watchlist-firmada.png" width="200" alt="Watching PENGUIN / SOL after signing the watchlist with the wallet">
+  <img src="docs/capturas/4-aviso.png" width="200" alt="The Android notification: 2 pools you watch got worse">
+</p>
+<p align="center"><sub>The list, already read · a pool at alarm · the signed watchlist · the alert.
+Recorded in the Android emulator with Solana's Fake Wallet, on live data from 15 December 2026.</sub></p>
+
+**Install:** download `app-release.apk` from
+[Releases](https://github.com/odiseo159-beep/la-salida/releases/latest) and open it on an
+Android phone (Seeker or any Android 8+). It talks to the proxy already deployed on Railway.
+
 > Built for the **Seeker Mobile Apps** track of the
 > [Long Tail](https://superteam.fun/earn/hackathon/long-tail) hackathon
 > (CoinGecko API × Solana × Superteam), 1–15 December 2026.
@@ -37,7 +50,7 @@ export ANDROID_HOME="/path/to/Android/Sdk"
 `ANDROID_HOME` is needed because `local.properties` is machine-specific and not in the
 repo — opening the project in Android Studio writes it for you, building from a terminal
 does not. Verified from a clean clone of this repo: the proxy runs with no `npm install`,
-and the APK comes out at 1.4 MB signed with the Android debug key (see
+and the APK comes out at about 2 MB, signed with the Android debug key (see
 [release signing](#the-android-app) for why).
 
 Without a CoinGecko key the proxy falls back to GeckoTerminal's public API and everything
@@ -432,7 +445,7 @@ Seeker Connect, with Mobile Wallet Adapter underneath.
 export JAVA_HOME="/path/to/jdk21"      # Android Studio's JBR works
 export ANDROID_HOME="/path/to/Android/Sdk"
 ./gradlew assembleRelease
-# app/build/outputs/apk/release/app-release.apk  — 1.5 MB signed, 1.4 MB with the debug key
+# app/build/outputs/apk/release/app-release.apk  — about 2 MB (1.9 MB signed)
 ```
 
 Release signing looks for a keystore, in this order: the `LA_SALIDA_KEYSTORE_PROPERTIES`

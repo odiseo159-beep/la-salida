@@ -7,6 +7,19 @@ No es un rastreador de precios. El precio que ves en una pantalla supone que hay
 del otro lado dispuesto a comprarte. Cuando la liquidez se va, ese precio es ficción.
 KYWO mide lo otro: si la puerta sigue abierta.
 
+<p align="center">
+  <img src="docs/capturas/1-lista.png" width="200" alt="La lista de pools en tendencia de Solana, cada fila ya leída y marcada por nivel">
+  <img src="docs/capturas/2-detalle.png" width="200" alt="USELESS / SOL en alarma: los vendedores pasaron de 55,9 % a 66,7 %, con el costo de salir con $1.000">
+  <img src="docs/capturas/3-watchlist-firmada.png" width="200" alt="Vigilando PENGUIN / SOL después de firmar la watchlist con la billetera">
+  <img src="docs/capturas/4-aviso.png" width="200" alt="La notificación de Android: 2 pools que vigilas empeoraron">
+</p>
+<p align="center"><sub>La lista ya leída · un pool en alarma · la watchlist firmada · el aviso.
+Grabado en el emulador de Android con la Fake Wallet de Solana, con datos en vivo del 15 de diciembre de 2026.</sub></p>
+
+**Instalar:** descarga `app-release.apk` desde
+[Releases](https://github.com/odiseo159-beep/la-salida/releases/latest) y ábrelo en un
+teléfono Android (Seeker o cualquier Android 8+). Habla con el proxy que ya está en Railway.
+
 > Construida para el track **Seeker Mobile Apps** del hackathon
 > [Long Tail](https://superteam.fun/earn/hackathon/long-tail) (Coingecko API × Solana × Superteam),
 > del 1 al 15 de diciembre de 2026.

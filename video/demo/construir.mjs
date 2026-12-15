@@ -187,13 +187,22 @@ const fichas = orden.slice(0, 3).map((h) => {
 // Lo que la app dice que NO pudo leer, y por qué. Entra al video a propósito: una app que
 // nombra sus huecos es más creíble que una que los tapa.
 const faltantes = exit.faltantes ?? [];
-const faltanNombres = faltantes.map((f) => EN_UNA_LINEA[f.id] ?? f.id);
+// Lo que falta se nombra como revisión, no como hallazgo: "liquidity was pulled" junto a
+// "not covered" se leía como si alguien hubiera retirado liquidez.
+const EN_REVISION = {
+  liquidez_retirada: "liquidity removals",
+  mismo_que_puso_retiro: "who pulled the liquidity",
+  concentracion: "holder concentration",
+};
+const faltanNombres = faltantes.map((f) => EN_REVISION[f.id] ?? EN_UNA_LINEA[f.id] ?? f.id);
 const razonUnica = [...new Set(faltantes.map((f) => f.razon))];
 // Corta a propósito: en el pie del inserto solo hay sitio para una línea que se alcance a
 // leer. Dice cuántos faltan, por qué, y cuáles.
 const unaSola = faltantes.length === 1;
-const faltanFrase = faltantes.length === 0 ? ""
-  : `${CUANTOS[faltantes.length] ?? faltantes.length} more ${unaSola ? "finding" : "findings"} ${
+// Con la llave Analyst puesta no falta nada: el pie dice entonces qué añade esa llave.
+const ANALYST_FRASE = "The Analyst endpoints add two checks: whether liquidity was pulled, and how concentrated holdings are, without counting pools as wallets.";
+const faltanFrase = faltantes.length === 0 ? ANALYST_FRASE
+  : `${CUANTOS[faltantes.length] ?? faltantes.length} more ${unaSola ? "check" : "checks"} ${
       unaSola ? POR_QUE_FALTA_SING[razonUnica[0]] ?? "could not be read"
               : POR_QUE_FALTA[razonUnica[0]] ?? "could not be read"
     }: ${faltanNombres.join(", ")}.`;
@@ -217,18 +226,67 @@ const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 // ---------- los bloques, en segundos ----------
 
 const B = {
-  A: { in: 0, out: 9 },
-  B: { in: 9, out: 35 },
-  C: { in: 35, out: 60 },
-  D: { in: 60, out: 94 },
-  E: { in: 94, out: 124 },
-  F: { in: 124, out: 148 },
-  G: { in: 148, out: 166 },
-  H: { in: 166, out: 175 },
+  A: { in: 0, out: 14 },
+  B: { in: 14, out: 29 },
+  C: { in: 29, out: 54 },
+  D: { in: 54, out: 88 },
+  E: { in: 88, out: 114 },
+  F: { in: 114, out: 138 },
+  G: { in: 138, out: 156 },
+  H: { in: 156, out: 165 },
 };
 const DUR = B.H.out;
 
-// Hueco de grabación: imposible de confundir con metraje.
+// La grabación del teléfono (emulador con Fake Wallet), recortada por bloque en clips/.
+// Cada clip dura exactamente lo que su bloque: ver clips/LEEME.md.
+// ZOOM: [t local al clip, escala, origen x %, origen y %]. Se acerca el teléfono entero, no la
+// pantalla: el marco crece desde su borde izquierdo y la columna de texto se corre a la derecha. Las posiciones salen de mirar
+// los clips cuadro por cuadro (snapshots/); si se vuelve a grabar una toma, se rehacen.
+const ZOOM = {
+  a: [[0, 1, 0, 40], [5.8, 1.05, 0, 40]],
+  b: [[0, 1, 0, 6], [10.8, 1, 0, 6], [11.5, 1.6, 0, 6], [15, 1.6, 0, 6]],
+  d: [[0, 1, 0, 10], [4.6, 1, 0, 10], [5.3, 1.55, 0, 10], [8.0, 1.55, 0, 10], [8.6, 1, 0, 10],
+      [12.2, 1, 0, 3], [12.9, 1.6, 0, 3], [15.4, 1.6, 0, 3], [16.0, 1, 0, 3],
+      [23.4, 1, 0, 94], [24.0, 1.5, 0, 94], [25.4, 1.5, 0, 94], [26.0, 1, 0, 94],
+      [27.7, 1, 0, 10], [28.3, 1.5, 0, 10], [31.4, 1.5, 0, 10], [32.0, 1, 0, 88],
+      [32.6, 1.5, 0, 88], [34, 1.5, 0, 88]],
+  e: [[0, 1, 0, 3], [0.6, 1, 0, 3], [1.2, 1.6, 0, 3], [4.4, 1.6, 0, 3], [5.0, 1, 0, 30],
+      [6.2, 1, 0, 30], [6.9, 1.5, 0, 30], [16.4, 1.5, 0, 30], [17.2, 1, 0, 30], [26, 1.04, 0, 30]],
+};
+const telefono = (clip, b) => `
+      <div class="tel">
+        <div class="tel-z" data-t0="${b.in}" data-dur="${b.out - b.in}" data-zoom-kf='${JSON.stringify(ZOOM[clip])}'>
+          <video id="v-${clip}" src="clips/${clip}.mp4" data-start="${b.in}" data-duration="${b.out - b.in}"
+                 data-track-index="1" muted playsinline></video>
+        </div>
+      </div>`;
+
+// Texto con ritmo: cada palabra sube por su propia máscara, una detrás de otra.
+const palabras = (texto, t0, paso = 0.075) => texto.split(" ").map((w, i) =>
+  `<span class="w" data-in="${(t0 + i * paso).toFixed(2)}">${esc(w)}</span>`).join(" ");
+// Subrayado amarillo de marca: se barre después de que la frase ya está en su sitio.
+const marcado = (html, t) => `<span class="marca" data-marca="${t}">${html}</span>`;
+
+// La apertura: la cifra de venta del pool del inserto, la misma que dice la ficha de alarma.
+const presion = exit.hallazgos.find((h) => h.id === "presion_de_venta");
+if (!presion) throw new Error("La apertura necesita presion_de_venta en la captura.");
+const ventaPct = presion.datos.shareCorto * 100;
+const ventanaApertura = { m5: "last 5 minutes", m15: "last 15 minutes", m30: "last 30 minutes", h1: "last hour", h6: "last 6 hours", h24: "last 24 hours" }[presion.datos.ventanaCorta] ?? ventana(presion.datos.ventanaCorta);
+// La apertura en cuatro golpes: el dolor dicho, el dolor medido, la pregunta.
+const A1 = 0, A2 = 3.8, A3 = 7.6, A4 = 12;
+const ventaDetalle = `${presion.datos.vendedoresCorto} sellers · ${presion.datos.compradoresCorto} buyers in the ${ventanaApertura}`;
+const ventaBase = `Over 24 hours it was ${(presion.datos.shareLargo * 100).toFixed(1)}%`;
+if (presion.datos.ventanaLarga !== "h24") throw new Error("La apertura dice 24 horas: revisa ventanaLarga.");
+
+// El fondo: los pools de la lista, cada uno un haz de fibras. El grosor sale de su liquidez y
+// el color de su nivel. El del inserto se enciende cuando aparece su cifra.
+const FONDO = {
+  pools: pools.map((p) => ({ r: p.pool.reserveUsd, nivel: p.nivel, hi: p.pool.address === exit.pool.address ? 1 : 0 })),
+  a2: [A2, A3], a3: [A3, A4], fuerte: B.A.out,
+};
+
+// Hueco de grabación: imposible de confundir con metraje. Ya no se usa; queda por si una
+// toma se vuelve a grabar y hay que marcar su sitio mientras tanto.
 const hueco = (toma, que) => `
       <div class="hueco">
         <div class="hueco-marco">
@@ -255,7 +313,7 @@ const ficha = (f, i, t0) => `
 // datos/salida-*.txt, guardado de una corrida real. Nada de salida inventada.
 //
 // El panel .term mide 1620 px con box-sizing: border-box, o sea 1514 px de contenido
-// entre los 52 px de padding. JetBrains Mono a 32 px avanza 19,2 px por carácter: caben
+// entre los 52 px de padding. IBM Plex Mono a 32 px avanza 19,2 px (600 de 1000) por carácter: caben
 // 78. Lo que no quepa se recorta aquí, nunca contra el borde del panel: una línea que
 // se corta sola contra el borde parece texto escondido, y este bloque existe para que
 // el juez vea TODO lo que el servidor contesta.
@@ -275,7 +333,7 @@ const cmd = (t, texto) => `
 const out = (t, texto) => `
       <div class="l mono o" data-in="${t}" data-leer="no">${esc(cabe(texto))}</div>`;
 
-let tT = 149;
+let tT = B.G.in + 1;
 let lineasTerminal = cmd(tT, "git clone https://github.com/odiseo159-beep/la-salida");
 tT += 1.6;
 lineasTerminal += cmd(tT, "cd la-salida/proxy && node src/server.js");
@@ -294,45 +352,70 @@ const html = `<!doctype html>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"><\/script>
 <script src="motor.js"><\/script>
 <style>
-@font-face{font-family:'Archivo';src:url('fonts/archivo-latin-400-normal.woff2') format('woff2');font-weight:400;font-display:block}
-@font-face{font-family:'Archivo';src:url('fonts/archivo-latin-600-normal.woff2') format('woff2');font-weight:600;font-display:block}
-@font-face{font-family:'Archivo';src:url('fonts/archivo-latin-700-normal.woff2') format('woff2');font-weight:700;font-display:block}
-@font-face{font-family:'JetBrains Mono';src:url('fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');font-weight:400;font-display:block}
-@font-face{font-family:'JetBrains Mono';src:url('fonts/jetbrains-mono-latin-700-normal.woff2') format('woff2');font-weight:700;font-display:block}
+@font-face{font-family:'IBM Plex Sans';src:url('fonts/ibm-plex-sans-variable.ttf') format('truetype');font-weight:100 700;font-display:block}
+@font-face{font-family:'IBM Plex Mono';src:url('fonts/ibm-plex-mono-400.ttf') format('truetype');font-weight:400;font-display:block}
+@font-face{font-family:'IBM Plex Mono';src:url('fonts/ibm-plex-mono-600.ttf') format('truetype');font-weight:600 700;font-display:block}
 
 /* Los colores salen de design.md, que a su vez los toma de theme/Color.kt. */
 :root{
-  --bg:#14110F; --sup:#1E1A18; --sup2:#2A2522; --line:#4A4744;
-  --ink:#EDE8E4; --mute:#B5ADA7; --accion:#D8CFC8;
-  --alarma:#EF8B80; --atencion:#E8B14C; --apagado:#B5ADA7; --tenue2:#8A8480;
-  --mf-panel:#1E1A18;
+  --bg:#FFFFFF; --sup:#F7F6F1; --sup2:#ECEAE3; --line:#D9D6CC;
+  --ink:#171715; --mute:#5F5E57; --accion:#171715; --marca:#F5C943;
+  --alarma:#B43A36; --atencion:#2F68B7; --apagado:#5F5E57; --tenue2:#67655D;
+  --mf-panel:#F7F6F1;
 }
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
 #root{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--bg);
-      color:var(--ink);font-family:'Archivo',sans-serif;-webkit-font-smoothing:antialiased}
-.mono{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+      color:var(--ink);font-family:'IBM Plex Sans',sans-serif;-webkit-font-smoothing:antialiased}
+.mono{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
 .mf-scene{background:var(--bg)}
 
 /* --- A · el gancho ------------------------------------------------------ */
-.gancho{display:flex;flex-direction:column;justify-content:center;gap:26px;width:100%;height:100%;padding:0 150px}
+.gancho{position:relative;display:flex;flex-direction:column;justify-content:center;gap:26px;width:100%;height:100%;padding:0 150px}
 .gancho h1{font-size:118px;font-weight:700;letter-spacing:-.03em;line-height:1.02}
 .gancho p{font-size:60px;font-weight:400;color:var(--mute);letter-spacing:-.01em}
+.fin svg{width:190px;height:190px;margin-bottom:10px;overflow:visible}
+.fin .lema{font-size:44px;color:var(--mute);margin-top:-6px}
+.fin h2 + .lema{margin-bottom:18px}
 .firma{position:absolute;left:150px;bottom:86px;font-size:30px;letter-spacing:.2em;color:var(--tenue2)}
 
 /* --- huecos de grabación ------------------------------------------------ */
 .hueco{position:absolute;left:150px;top:72px;width:440px;height:936px}
 .hueco-marco{width:100%;height:100%;border:3px dashed var(--line);border-radius:26px;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:40px;
-  background:repeating-linear-gradient(45deg,#1A1614 0 22px,#14110F 22px 44px)}
+  background:repeating-linear-gradient(45deg,#F2F0EA 0 22px,#FFFFFF 22px 44px)}
 .hueco-tag{font-size:26px;letter-spacing:.3em;color:var(--tenue2)}
 .hueco-toma{font-size:52px;font-weight:700;color:var(--mute)}
 .hueco-que{font-size:27px;line-height:1.45;color:var(--tenue2);text-align:center}
 
+.tel{position:absolute;left:170px;top:72px;width:421px;height:936px;border-radius:26px;overflow:hidden;
+     border:2px solid var(--ink);background:#fff}
+.tel video{width:100%;height:100%;object-fit:cover;display:block}
+.tel-z{width:100%;height:100%;will-change:transform}
+.w.mf-r{display:inline-block;vertical-align:bottom}
+.w > .mf-i{display:inline-block}
+.marca{background-image:linear-gradient(var(--marca),var(--marca));background-repeat:no-repeat;
+       background-position:0 88%;background-size:0% .34em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.abre{position:absolute;left:0;top:0;width:1920px;height:1080px}
+.mf-scene{isolation:isolate}
+.fondo{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none}
+.grito{position:absolute;left:150px;top:0;width:1620px;height:1080px;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.grito h1{font-size:132px;font-weight:700;letter-spacing:-.035em;line-height:1.04}
+.grito h1.grito-max{font-size:176px;letter-spacing:-.04em}
+.grito-pre{font-size:60px;font-weight:500;color:var(--mute);letter-spacing:-.015em;margin-bottom:10px}
+.abre-mas{font-size:40px;font-weight:500;color:var(--ink)}
+.abre-recorte{position:absolute;left:150px;top:250px;width:820px;height:540px;border-radius:26px;overflow:hidden;
+              border:2px solid var(--ink);transform-origin:50% 50%}
+.abre-recorte video{position:absolute;left:0;top:-61px;width:820px;height:1822px}
+.abre-dato{position:absolute;left:1060px;top:0;height:1080px;display:flex;flex-direction:column;justify-content:center;gap:20px}
+.abre-cifra{font-size:250px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--alarma);letter-spacing:-.045em;line-height:.95}
+.abre-que{font-size:50px;font-weight:600;letter-spacing:-.015em}
+.abre-pool{font-size:30px;color:var(--mute)}
+
 /* --- columna de rótulo junto a la grabación ----------------------------- */
-.col{position:absolute;left:700px;top:0;width:1070px;height:1080px;
+.col{position:absolute;left:700px;top:0;width:860px;height:1080px;
      display:flex;flex-direction:column;justify-content:center;gap:34px;padding-right:70px}
-.col .rot{font-size:56px;font-weight:600;line-height:1.24;letter-spacing:-.015em}
+.col .rot{font-size:76px;font-weight:700;line-height:1.1;letter-spacing:-.028em}
 .col .sub{font-size:38px;line-height:1.4;color:var(--mute)}
 
 /* --- C · de dónde sale cada cifra --------------------------------------- */
@@ -355,23 +438,23 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
 .atrib{font-size:26px;color:var(--mute);text-align:right;flex:none}
 
 /* --- F · los límites ---------------------------------------------------- */
-.lim{display:flex;flex-direction:column;justify-content:center;gap:40px;width:100%;height:100%;padding:0 150px}
-.lim h2{font-size:58px;font-weight:600;letter-spacing:-.02em;line-height:1.22}
+.lim{position:relative;display:flex;flex-direction:column;justify-content:center;gap:40px;width:100%;height:100%;padding:0 150px}
+.lim h2{font-size:70px;font-weight:700;letter-spacing:-.028em;line-height:1.12}
 .lim .nota{font-size:36px;color:var(--mute);line-height:1.4}
 .nos{display:flex;gap:22px;flex-wrap:wrap}
-.no{border:1px solid var(--line);border-radius:999px;padding:16px 38px;font-size:40px;font-weight:600;color:var(--mute)}
+.no{display:inline-block;transform:scale(0);background:var(--ink);border-radius:999px;padding:18px 42px;font-size:44px;font-weight:700;color:#fff}
 
 /* --- G · la terminal ---------------------------------------------------- */
 .term{position:absolute;left:150px;top:214px;width:1620px;height:512px;background:var(--sup);
       border:1px solid var(--line);border-radius:20px;padding:46px 52px;display:flex;flex-direction:column;gap:12px}
 .term .l{font-size:32px;line-height:1.55;white-space:pre}
-.term .p{color:var(--atencion)}
+.term .p{color:var(--tenue2)}
 .term .o{color:var(--mute)}
 .term .c{color:var(--ink)}
-.termcap{position:absolute;left:150px;bottom:92px;font-size:44px;font-weight:600}
+.termcap{position:absolute;left:150px;bottom:84px;font-size:58px;font-weight:700;letter-spacing:-.02em}
 
 /* --- H · cierre --------------------------------------------------------- */
-.fin{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;width:100%;height:100%}
+.fin{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;width:100%;height:100%}
 .fin h2{font-size:132px;font-weight:700;letter-spacing:-.035em}
 .fin .donde{font-size:40px;color:var(--mute)}
 .fin .apk{font-size:34px;color:var(--mute)}
@@ -382,44 +465,80 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
 <div id="root" data-composition-id="main" data-start="0" data-duration="${DUR}"
      data-width="1920" data-height="1080" data-spring="firme" data-layout-allow-overflow>
 
-  <!-- A · 0–9 · el gancho, sobre la grabación -->
-  <section class="mf-scene" data-in="${B.A.in}" data-out="${B.A.out}">
-    ${hueco("shot 1", "the live list, scrolling")}
-    <div class="col">
-      <div class="gancho" style="padding:0">
-        <h1 data-in="0.8">Can I get out of this token?</h1>
-        <p data-in="2.8">And what does leaving cost me?</p>
+  <!-- A · 0–14 · el dolor dicho, el dolor medido, la pregunta -->
+  <section class="mf-scene" data-in="${A1}" data-out="${A2}">
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
+    <div class="grito">
+      <h1>${palabras("Everyone sees the price.", A1 + 0.3, 0.09)}</h1>
+      <h1>${palabras("Nobody sees the", A1 + 1.5, 0.09)} ${marcado(palabras("exit.", A1 + 1.8), A1 + 2.3)}</h1>
+    </div>
+  </section>
+
+  <section class="mf-scene" data-in="${A2}" data-out="${A3}" data-cut>
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
+    <div class="grito">
+      <p class="grito-pre" data-in="${A2 + 0.2}">When sellers pile up in a thin pool,</p>
+      <h1>${palabras("the last one out gets the", A2 + 1.2, 0.08)} ${marcado(palabras("worst price.", A2 + 1.6), A2 + 2.1)}</h1>
+    </div>
+  </section>
+
+  <section class="mf-scene" data-in="${A3}" data-out="${A4}" data-cut>
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
+    <div class="abre">
+      <div class="abre-recorte" data-golpe="${A3},0.6,1.14">
+        <video id="v-abre" src="clips/abre.mp4" data-start="${A3}" data-duration="${A4 - A3}"
+               data-track-index="2" muted playsinline></video>
+      </div>
+      <div class="abre-dato">
+        <span class="abre-cifra" data-cifra="${ventaPct.toFixed(1)},${A3 + 0.15},1.1,1" data-suf="%" data-leer="no">0%</span>
+        <span class="abre-que" data-in="${A3 + 0.9}">of traders were selling</span>
+        <span class="abre-mas" data-in="${A3 + 1.4}">${esc(ventaDetalle)}</span>
+        <span class="abre-pool" data-in="${A3 + 2.2}">${esc(ventaBase)}</span>
+        <span class="abre-pool mono" data-in="${A3 + 2.5}" data-leer="no">${esc(exit.pool.name)} · ${esc(exit.pool.dex)}</span>
       </div>
     </div>
   </section>
 
-  <!-- B · 9–35 · la lista viva -->
+  <section class="mf-scene" data-in="${A4}" data-out="${B.A.out}" data-cut>
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
+    <div class="grito">
+      <h1 class="grito-max">${palabras("Can I still", A4 + 0.1, 0.09)} ${marcado(palabras("get out?", A4 + 0.35, 0.09), A4 + 0.8)}</h1>
+    </div>
+  </section>
+
+  <!-- B · 14–29 · la lista viva -->
   <section class="mf-scene" data-in="${B.B.in}" data-out="${B.B.out}">
-    ${hueco("shots 1–2", "the list discriminates, then one pool opens")}
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
+    ${telefono("b", B.B)}
     <div class="col">
-      <p class="rot" data-in="11">No score out of 100. Named findings, each with its source.</p>
+      <p class="rot">${palabras("Every trending Solana pool,", B.B.in + 1)} ${marcado(palabras("already read.", B.B.in + 1.4), B.B.in + 2)}</p>
+      <p class="sub" data-in="${B.B.in + 3}">The flagged rows stand out before you tap anything.</p>
+      <p class="rot">${palabras("Open one: what it found,", B.B.in + 10.8)} ${marcado(palabras("and where it read it.", B.B.in + 11.3), B.B.in + 12)}</p>
     </div>
   </section>
 
   <!-- C · 35–60 · de dónde sale cada cifra -->
   <section class="mf-scene" data-in="${B.C.in}" data-out="${B.C.out}">
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     <div class="cab">
-      <h2 data-in="35.5">Where each number comes from</h2>
-      <span class="pool mono" data-in="36" data-leer="no">${esc(exit.pool.name)} · ${esc(exit.pool.dex)}</span>
+      <h2>${palabras("Where each number comes from", B.C.in + 0.4)}</h2>
+      <span class="pool mono" data-in="${B.C.in + 1}" data-leer="no">${esc(exit.pool.name)} · ${esc(exit.pool.dex)}</span>
     </div>
-    <div class="fichas">${fichas.map((f, i) => ficha(f, i, 37 + i * 5.5)).join("")}</div>
+    <div class="fichas">${fichas.map((f, i) => ficha(f, i, B.C.in + 2 + i * 5.5)).join("")}</div>
     <div class="pie">
-      <p class="falta" data-in="54">${esc(faltanFrase)}</p>
-      <span class="atrib mono" data-in="37" data-leer="no">${esc(atrib)}<br>${esc(fechaCorta)}</span>
+      <p class="falta" data-in="${B.C.in + 19}">${esc(faltanFrase)}</p>
+      <span class="atrib mono" data-in="${B.C.in + 2}" data-leer="no">${esc(atrib)}<br>${esc(fechaCorta)}</span>
     </div>
   </section>
 
   <!-- D · 60–94 · el flujo de billetera, que es el requisito -->
   <section class="mf-scene" data-in="${B.D.in}" data-out="${B.D.out}">
-    ${hueco("shots 3–4", "Seeker Connect, then signing the watchlist")}
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
+    ${telefono("d", B.D)}
     <div class="col">
-      <p class="rot" data-in="63">The wallet is empty. Nothing moves.</p>
-      <p class="sub" data-in="66">The server builds the message, the phone signs it, and the server
+      <p class="rot">${palabras("The wallet is empty.", B.D.in + 2.5)}</p>
+      <p class="rot">${marcado(palabras("Nothing moves.", B.D.in + 3.4), B.D.in + 4.2)}</p>
+      <p class="sub" data-in="${B.D.in + 7}">The server builds the message, the phone signs it, and the server
          checks it against the key that signed. What it keeps is a public key and the pools it
          watches.</p>
     </div>
@@ -427,10 +546,12 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
 
   <!-- E · 94–124 · el aviso -->
   <section class="mf-scene" data-in="${B.E.in}" data-out="${B.E.out}">
-    ${hueco("shots 5–6", "the alert arrives, and opens the pool")}
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
+    ${telefono("e", B.E)}
     <div class="col">
-      <p class="rot" data-in="96">Signing starts the watch. The first check runs immediately.</p>
-      <p class="sub" data-in="108">After that, about every 30 minutes — Android decides exactly when —
+      <p class="rot">${palabras("Signing starts the watch.", B.E.in + 1.6)}</p>
+      <p class="rot">${palabras("The first check runs", B.E.in + 2.6)} ${marcado(palabras("immediately.", B.E.in + 2.9), B.E.in + 3.6)}</p>
+      <p class="sub" data-in="${B.E.in + 13}">After that, about every 30 minutes — Android decides exactly when —
          and it only speaks up when something got worse. What it already told you, it does not
          repeat.</p>
     </div>
@@ -438,38 +559,52 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
 
   <!-- F · 124–148 · los límites, de frente -->
   <section class="mf-scene" data-in="${B.F.in}" data-out="${B.F.out}">
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     <div class="lim">
-      <h2 data-in="125.5">Liquidity events exist for PumpSwap and Meteora DAMM v2 only.</h2>
-      <p class="nota" data-in="129">That is the API's limit, not a shortcut: ${conEventos} of today's
+      <h2>${palabras("Liquidity events exist for PumpSwap and Meteora DAMM v2", B.F.in + 1.2, 0.06)} ${marcado(palabras("only.", B.F.in + 1.8), B.F.in + 2.4)}</h2>
+      <p class="nota" data-in="${B.F.in + 5}">That is the API's limit, not a shortcut: <span data-cifra="${conEventos},${B.F.in + 5.4},0.9,0">0</span> of today's
          ${pools.length} trending Solana pools are on a DEX it covers. The app says so on the pool
          it cannot read, instead of leaving a gap.</p>
       <div class="nos">
-        <span class="no" data-in="136">No swap</span>
-        <span class="no" data-in="136.6">No custody</span>
-        <span class="no" data-in="137.2">No advice</span>
+        <span class="no" data-golpe="${B.F.in + 12},0.5,0">No swap</span>
+        <span class="no" data-golpe="${B.F.in + 12.6},0.5,0">No custody</span>
+        <span class="no" data-golpe="${B.F.in + 13.2},0.5,0">No advice</span>
       </div>
     </div>
   </section>
 
   <!-- G · 148–166 · se corre desde el README -->
   <section class="mf-scene" data-in="${B.G.in}" data-out="${B.G.out}">
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     <div class="term">${lineasTerminal}</div>
-    <p class="termcap" data-in="159">Clone it. Two commands. No npm install.</p>
+    <p class="termcap">${palabras("Clone it. Two commands.", B.G.in + 10.6, 0.09)} ${marcado(palabras("No npm install.", B.G.in + 11.2, 0.09), B.G.in + 11.9)}</p>
   </section>
 
   <!-- H · 166–175 · cierre -->
   <section class="mf-scene" data-in="${B.H.in}" data-out="${B.H.out}">
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     <div class="fin">
-      <h2 data-in="166.8">KYWO</h2>
-      <p class="donde mono" data-in="167.6" data-leer="no">github.com/odiseo159-beep/la-salida</p>
-      <p class="apk" data-in="168.4">Installable APK in Releases</p>
-      <span class="atrib-fin mono" data-in="168.4" data-leer="no">${esc(atrib)}</span>
+      <svg id="logo-h" data-t0="${B.H.in + 0.3}" viewBox="0 0 100 100" aria-hidden="true">
+        <rect class="lr" width="100" height="100" rx="22" fill="#171715" opacity="0"/>
+        <polygon class="ln" points="77,22 51,50 77,78" fill="#F5C943" opacity="0"/>
+        <polygon class="lb" points="25,22 42,22 42,78 25,78" fill="#FFFFFF" opacity="0"/>
+        <polygon class="lp" points="51,22 77,22 51,50 77,78 51,78" fill="#FFFFFF" opacity="0"/>
+      </svg>
+      <h2 data-in="${B.H.in + 1.2}">KYWO</h2>
+      <p class="lema" data-in="${B.H.in + 1.6}">Know your way out</p>
+      <p class="donde mono" data-in="${B.H.in + 2.0}" data-leer="no">github.com/odiseo159-beep/la-salida</p>
+      <p class="apk" data-in="${B.H.in + 2.6}">Installable APK in Releases</p>
+      <span class="atrib-fin mono" data-in="${B.H.in + 2.6}" data-leer="no">${esc(atrib)}</span>
     </div>
   </section>
 </div>
+<script>window.KYWO_FONDO = ${JSON.stringify(FONDO)};<\/script>
+<script>
+${readFileSync(new URL("./efectos.js", import.meta.url), "utf8").replace(/<\/script/gi, "<\\/script")}
+<\/script>
 <script>
 window.__timelines = window.__timelines || {};
-window.__timelines["main"] = MF.run({ id: "main" });
+window.__timelines["main"] = MF.run({ id: "main", frame: (t) => window.KYWO_FX && window.KYWO_FX(t) });
 <\/script>
 </body>
 </html>
@@ -492,12 +627,11 @@ console.log(`  atribución: "${atrib}"`);
 const alarma = fichas.find((f) => f.nivel === "alarma") ?? fichas[0];
 
 const NARRACION = [
-  ["01-a", B.A, `A screener tells you what a token is worth. Not whether you can get out of it.`],
+  ["01-a", B.A, `Everyone sees the price. Nobody sees the exit. When sellers pile up, the last one
+    out gets the worst price. This hour, two in three traders were selling. Can you get out?`],
 
-  ["02-b", B.B, `KYWO — Know Your Way Out — is a native Android app for Seeker. It opens on the pools trending on
-    Solana right now, and it has already read every one. A few rows are flagged, most are not:
-    the list decides before you touch anything. Open one and it tells you what it found, in
-    plain language.`],
+  ["02-b", B.B, `KYWO. Know Your Way Out. A native Android app for Seeker. It has already read every
+    pool trending on Solana. Open one, and it tells you what it found, and where it read it.`],
 
   ["03-c", B.C, `And every finding names where it came from. ${alarma.titular} Underneath it,
     the endpoint and the exact fields behind that number, so anyone can check it.
@@ -510,9 +644,8 @@ const NARRACION = [
     watches: not your position, and not what you have already been told.`],
 
   ["05-e", B.E, `Signing is what starts the watch, so the first check runs straight away. There
-    it is. Tap the notification and the app opens on that pool. After this it checks about every
-    thirty minutes in the background, and it only speaks up when something got worse. What it
-    has already told you, it does not repeat.`],
+    it is. Tap it and the app opens. After this it checks about every thirty minutes in the
+    background, and it only speaks up when something got worse.`],
 
   ["06-f", B.F, `One limit, up front: liquidity events exist for PumpSwap and Meteora DAMM v2
     only. That is the API's boundary, not a shortcut, and today it covers ${conEventos} of the

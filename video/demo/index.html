@@ -7,45 +7,70 @@
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
 <script src="motor.js"></script>
 <style>
-@font-face{font-family:'Archivo';src:url('fonts/archivo-latin-400-normal.woff2') format('woff2');font-weight:400;font-display:block}
-@font-face{font-family:'Archivo';src:url('fonts/archivo-latin-600-normal.woff2') format('woff2');font-weight:600;font-display:block}
-@font-face{font-family:'Archivo';src:url('fonts/archivo-latin-700-normal.woff2') format('woff2');font-weight:700;font-display:block}
-@font-face{font-family:'JetBrains Mono';src:url('fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');font-weight:400;font-display:block}
-@font-face{font-family:'JetBrains Mono';src:url('fonts/jetbrains-mono-latin-700-normal.woff2') format('woff2');font-weight:700;font-display:block}
+@font-face{font-family:'IBM Plex Sans';src:url('fonts/ibm-plex-sans-variable.ttf') format('truetype');font-weight:100 700;font-display:block}
+@font-face{font-family:'IBM Plex Mono';src:url('fonts/ibm-plex-mono-400.ttf') format('truetype');font-weight:400;font-display:block}
+@font-face{font-family:'IBM Plex Mono';src:url('fonts/ibm-plex-mono-600.ttf') format('truetype');font-weight:600 700;font-display:block}
 
 /* Los colores salen de design.md, que a su vez los toma de theme/Color.kt. */
 :root{
-  --bg:#14110F; --sup:#1E1A18; --sup2:#2A2522; --line:#4A4744;
-  --ink:#EDE8E4; --mute:#B5ADA7; --accion:#D8CFC8;
-  --alarma:#EF8B80; --atencion:#E8B14C; --apagado:#B5ADA7; --tenue2:#8A8480;
-  --mf-panel:#1E1A18;
+  --bg:#FFFFFF; --sup:#F7F6F1; --sup2:#ECEAE3; --line:#D9D6CC;
+  --ink:#171715; --mute:#5F5E57; --accion:#171715; --marca:#F5C943;
+  --alarma:#B43A36; --atencion:#2F68B7; --apagado:#5F5E57; --tenue2:#67655D;
+  --mf-panel:#F7F6F1;
 }
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
 #root{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--bg);
-      color:var(--ink);font-family:'Archivo',sans-serif;-webkit-font-smoothing:antialiased}
-.mono{font-family:'JetBrains Mono',monospace;font-variant-numeric:tabular-nums}
+      color:var(--ink);font-family:'IBM Plex Sans',sans-serif;-webkit-font-smoothing:antialiased}
+.mono{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
 .mf-scene{background:var(--bg)}
 
 /* --- A · el gancho ------------------------------------------------------ */
-.gancho{display:flex;flex-direction:column;justify-content:center;gap:26px;width:100%;height:100%;padding:0 150px}
+.gancho{position:relative;display:flex;flex-direction:column;justify-content:center;gap:26px;width:100%;height:100%;padding:0 150px}
 .gancho h1{font-size:118px;font-weight:700;letter-spacing:-.03em;line-height:1.02}
 .gancho p{font-size:60px;font-weight:400;color:var(--mute);letter-spacing:-.01em}
+.fin svg{width:190px;height:190px;margin-bottom:10px;overflow:visible}
+.fin .lema{font-size:44px;color:var(--mute);margin-top:-6px}
+.fin h2 + .lema{margin-bottom:18px}
 .firma{position:absolute;left:150px;bottom:86px;font-size:30px;letter-spacing:.2em;color:var(--tenue2)}
 
 /* --- huecos de grabación ------------------------------------------------ */
 .hueco{position:absolute;left:150px;top:72px;width:440px;height:936px}
 .hueco-marco{width:100%;height:100%;border:3px dashed var(--line);border-radius:26px;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:40px;
-  background:repeating-linear-gradient(45deg,#1A1614 0 22px,#14110F 22px 44px)}
+  background:repeating-linear-gradient(45deg,#F2F0EA 0 22px,#FFFFFF 22px 44px)}
 .hueco-tag{font-size:26px;letter-spacing:.3em;color:var(--tenue2)}
 .hueco-toma{font-size:52px;font-weight:700;color:var(--mute)}
 .hueco-que{font-size:27px;line-height:1.45;color:var(--tenue2);text-align:center}
 
+.tel{position:absolute;left:170px;top:72px;width:421px;height:936px;border-radius:26px;overflow:hidden;
+     border:2px solid var(--ink);background:#fff}
+.tel video{width:100%;height:100%;object-fit:cover;display:block}
+.tel-z{width:100%;height:100%;will-change:transform}
+.w.mf-r{display:inline-block;vertical-align:bottom}
+.w > .mf-i{display:inline-block}
+.marca{background-image:linear-gradient(var(--marca),var(--marca));background-repeat:no-repeat;
+       background-position:0 88%;background-size:0% .34em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.abre{position:absolute;left:0;top:0;width:1920px;height:1080px}
+.mf-scene{isolation:isolate}
+.fondo{position:absolute;left:0;top:0;width:1920px;height:1080px;pointer-events:none}
+.grito{position:absolute;left:150px;top:0;width:1620px;height:1080px;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.grito h1{font-size:132px;font-weight:700;letter-spacing:-.035em;line-height:1.04}
+.grito h1.grito-max{font-size:176px;letter-spacing:-.04em}
+.grito-pre{font-size:60px;font-weight:500;color:var(--mute);letter-spacing:-.015em;margin-bottom:10px}
+.abre-mas{font-size:40px;font-weight:500;color:var(--ink)}
+.abre-recorte{position:absolute;left:150px;top:250px;width:820px;height:540px;border-radius:26px;overflow:hidden;
+              border:2px solid var(--ink);transform-origin:50% 50%}
+.abre-recorte video{position:absolute;left:0;top:-61px;width:820px;height:1822px}
+.abre-dato{position:absolute;left:1060px;top:0;height:1080px;display:flex;flex-direction:column;justify-content:center;gap:20px}
+.abre-cifra{font-size:250px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--alarma);letter-spacing:-.045em;line-height:.95}
+.abre-que{font-size:50px;font-weight:600;letter-spacing:-.015em}
+.abre-pool{font-size:30px;color:var(--mute)}
+
 /* --- columna de rótulo junto a la grabación ----------------------------- */
-.col{position:absolute;left:700px;top:0;width:1070px;height:1080px;
+.col{position:absolute;left:700px;top:0;width:860px;height:1080px;
      display:flex;flex-direction:column;justify-content:center;gap:34px;padding-right:70px}
-.col .rot{font-size:56px;font-weight:600;line-height:1.24;letter-spacing:-.015em}
+.col .rot{font-size:76px;font-weight:700;line-height:1.1;letter-spacing:-.028em}
 .col .sub{font-size:38px;line-height:1.4;color:var(--mute)}
 
 /* --- C · de dónde sale cada cifra --------------------------------------- */
@@ -68,23 +93,23 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
 .atrib{font-size:26px;color:var(--mute);text-align:right;flex:none}
 
 /* --- F · los límites ---------------------------------------------------- */
-.lim{display:flex;flex-direction:column;justify-content:center;gap:40px;width:100%;height:100%;padding:0 150px}
-.lim h2{font-size:58px;font-weight:600;letter-spacing:-.02em;line-height:1.22}
+.lim{position:relative;display:flex;flex-direction:column;justify-content:center;gap:40px;width:100%;height:100%;padding:0 150px}
+.lim h2{font-size:70px;font-weight:700;letter-spacing:-.028em;line-height:1.12}
 .lim .nota{font-size:36px;color:var(--mute);line-height:1.4}
 .nos{display:flex;gap:22px;flex-wrap:wrap}
-.no{border:1px solid var(--line);border-radius:999px;padding:16px 38px;font-size:40px;font-weight:600;color:var(--mute)}
+.no{display:inline-block;transform:scale(0);background:var(--ink);border-radius:999px;padding:18px 42px;font-size:44px;font-weight:700;color:#fff}
 
 /* --- G · la terminal ---------------------------------------------------- */
 .term{position:absolute;left:150px;top:214px;width:1620px;height:512px;background:var(--sup);
       border:1px solid var(--line);border-radius:20px;padding:46px 52px;display:flex;flex-direction:column;gap:12px}
 .term .l{font-size:32px;line-height:1.55;white-space:pre}
-.term .p{color:var(--atencion)}
+.term .p{color:var(--tenue2)}
 .term .o{color:var(--mute)}
 .term .c{color:var(--ink)}
-.termcap{position:absolute;left:150px;bottom:92px;font-size:44px;font-weight:600}
+.termcap{position:absolute;left:150px;bottom:84px;font-size:58px;font-weight:700;letter-spacing:-.02em}
 
 /* --- H · cierre --------------------------------------------------------- */
-.fin{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;width:100%;height:100%}
+.fin{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;width:100%;height:100%}
 .fin h2{font-size:132px;font-weight:700;letter-spacing:-.035em}
 .fin .donde{font-size:40px;color:var(--mute)}
 .fin .apk{font-size:34px;color:var(--mute)}
@@ -92,166 +117,357 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
 </style>
 </head>
 <body>
-<div id="root" data-composition-id="main" data-start="0" data-duration="175"
+<div id="root" data-composition-id="main" data-start="0" data-duration="165"
      data-width="1920" data-height="1080" data-spring="firme" data-layout-allow-overflow>
 
-  <!-- A · 0–9 · el gancho, sobre la grabación -->
-  <section class="mf-scene" data-in="0" data-out="9">
-    
-      <div class="hueco">
-        <div class="hueco-marco">
-          <span class="hueco-tag mono" data-leer="no">PHONE CAPTURE</span>
-          <span class="hueco-toma mono" data-leer="no">shot 1</span>
-          <span class="hueco-que" data-leer="no">the live list, scrolling</span>
-        </div>
+  <!-- A · 0–14 · el dolor dicho, el dolor medido, la pregunta -->
+  <section class="mf-scene" data-in="0" data-out="3.8">
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
+    <div class="grito">
+      <h1><span class="w" data-in="0.30">Everyone</span> <span class="w" data-in="0.39">sees</span> <span class="w" data-in="0.48">the</span> <span class="w" data-in="0.57">price.</span></h1>
+      <h1><span class="w" data-in="1.50">Nobody</span> <span class="w" data-in="1.59">sees</span> <span class="w" data-in="1.68">the</span> <span class="marca" data-marca="2.3"><span class="w" data-in="1.80">exit.</span></span></h1>
+    </div>
+  </section>
+
+  <section class="mf-scene" data-in="3.8" data-out="7.6" data-cut>
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
+    <div class="grito">
+      <p class="grito-pre" data-in="4">When sellers pile up in a thin pool,</p>
+      <h1><span class="w" data-in="5.00">the</span> <span class="w" data-in="5.08">last</span> <span class="w" data-in="5.16">one</span> <span class="w" data-in="5.24">out</span> <span class="w" data-in="5.32">gets</span> <span class="w" data-in="5.40">the</span> <span class="marca" data-marca="5.9"><span class="w" data-in="5.40">worst</span> <span class="w" data-in="5.48">price.</span></span></h1>
+    </div>
+  </section>
+
+  <section class="mf-scene" data-in="7.6" data-out="12" data-cut>
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
+    <div class="abre">
+      <div class="abre-recorte" data-golpe="7.6,0.6,1.14">
+        <video id="v-abre" src="clips/abre.mp4" data-start="7.6" data-duration="4.4"
+               data-track-index="2" muted playsinline></video>
       </div>
-    <div class="col">
-      <div class="gancho" style="padding:0">
-        <h1 data-in="0.8">Can I get out of this token?</h1>
-        <p data-in="2.8">And what does leaving cost me?</p>
+      <div class="abre-dato">
+        <span class="abre-cifra" data-cifra="66.7,7.75,1.1,1" data-suf="%" data-leer="no">0%</span>
+        <span class="abre-que" data-in="8.5">of traders were selling</span>
+        <span class="abre-mas" data-in="9">14 sellers · 7 buyers in the last hour</span>
+        <span class="abre-pool" data-in="9.8">Over 24 hours it was 55.9%</span>
+        <span class="abre-pool mono" data-in="10.1" data-leer="no">USELESS / SOL · raydium</span>
       </div>
     </div>
   </section>
 
-  <!-- B · 9–35 · la lista viva -->
-  <section class="mf-scene" data-in="9" data-out="35">
+  <section class="mf-scene" data-in="12" data-out="14" data-cut>
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
+    <div class="grito">
+      <h1 class="grito-max"><span class="w" data-in="12.10">Can</span> <span class="w" data-in="12.19">I</span> <span class="w" data-in="12.28">still</span> <span class="marca" data-marca="12.8"><span class="w" data-in="12.35">get</span> <span class="w" data-in="12.44">out?</span></span></h1>
+    </div>
+  </section>
+
+  <!-- B · 14–29 · la lista viva -->
+  <section class="mf-scene" data-in="14" data-out="29">
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     
-      <div class="hueco">
-        <div class="hueco-marco">
-          <span class="hueco-tag mono" data-leer="no">PHONE CAPTURE</span>
-          <span class="hueco-toma mono" data-leer="no">shots 1–2</span>
-          <span class="hueco-que" data-leer="no">the list discriminates, then one pool opens</span>
+      <div class="tel">
+        <div class="tel-z" data-t0="14" data-dur="15" data-zoom-kf='[[0,1,0,6],[10.8,1,0,6],[11.5,1.6,0,6],[15,1.6,0,6]]'>
+          <video id="v-b" src="clips/b.mp4" data-start="14" data-duration="15"
+                 data-track-index="1" muted playsinline></video>
         </div>
       </div>
     <div class="col">
-      <p class="rot" data-in="11">No score out of 100. Named findings, each with its source.</p>
+      <p class="rot"><span class="w" data-in="15.00">Every</span> <span class="w" data-in="15.07">trending</span> <span class="w" data-in="15.15">Solana</span> <span class="w" data-in="15.22">pool,</span> <span class="marca" data-marca="16"><span class="w" data-in="15.40">already</span> <span class="w" data-in="15.47">read.</span></span></p>
+      <p class="sub" data-in="17">The flagged rows stand out before you tap anything.</p>
+      <p class="rot"><span class="w" data-in="24.80">Open</span> <span class="w" data-in="24.88">one:</span> <span class="w" data-in="24.95">what</span> <span class="w" data-in="25.03">it</span> <span class="w" data-in="25.10">found,</span> <span class="marca" data-marca="26"><span class="w" data-in="25.30">and</span> <span class="w" data-in="25.38">where</span> <span class="w" data-in="25.45">it</span> <span class="w" data-in="25.53">read</span> <span class="w" data-in="25.60">it.</span></span></p>
     </div>
   </section>
 
   <!-- C · 35–60 · de dónde sale cada cifra -->
-  <section class="mf-scene" data-in="35" data-out="60">
+  <section class="mf-scene" data-in="29" data-out="54">
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     <div class="cab">
-      <h2 data-in="35.5">Where each number comes from</h2>
-      <span class="pool mono" data-in="36" data-leer="no">ZEC / SOL · orca</span>
+      <h2><span class="w" data-in="29.40">Where</span> <span class="w" data-in="29.47">each</span> <span class="w" data-in="29.55">number</span> <span class="w" data-in="29.63">comes</span> <span class="w" data-in="29.70">from</span></h2>
+      <span class="pool mono" data-in="30" data-leer="no">USELESS / SOL · raydium</span>
     </div>
     <div class="fichas">
-        <div class="ficha" data-in="37" data-out="60">
+        <div class="ficha" data-in="31" data-out="54">
           <div class="ficha-cab">
             <span class="pip" style="background:var(--alarma)"></span>
             <span class="mono nivel" style="color:var(--alarma)" data-leer="no">ALARM</span>
           </div>
-          <p class="ficha-dice">Sellers went from 52.9% to 89.8% over 5 minutes.</p>
+          <p class="ficha-dice">Sellers went from 55.9% to 66.7% over 1 hour.</p>
           <div class="ficha-src">
             <span class="mono ruta" data-leer="no">/networks/{network}/pools/multi/{addresses}</span>
-            <span class="mono campos" data-leer="no">transactions.m5.buyers  ·  transactions.m5.sellers  ·  transactions.h6.buyers  ·  transactions.h6.sellers</span>
+            <span class="mono campos" data-leer="no">transactions.h1.buyers  ·  transactions.h1.sellers  ·  transactions.h24.buyers  ·  transactions.h24.sellers</span>
           </div>
         </div>
-        <div class="ficha" data-in="42.5" data-out="60">
+        <div class="ficha" data-in="36.5" data-out="54">
+          <div class="ficha-cab">
+            <span class="pip" style="background:var(--atencion)"></span>
+            <span class="mono nivel" style="color:var(--atencion)" data-leer="no">WATCH</span>
+          </div>
+          <p class="ficha-dice">The 10 largest wallets hold 38.8% of the supply.</p>
+          <div class="ficha-src">
+            <span class="mono ruta" data-leer="no">/networks/{network}/tokens/{token_address}/top_holders</span>
+            <span class="mono campos" data-leer="no">holders[].percentage</span>
+          </div>
+        </div>
+        <div class="ficha" data-in="42" data-out="54">
           <div class="ficha-cab">
             <span class="pip" style="background:var(--apagado)"></span>
             <span class="mono nivel" style="color:var(--apagado)" data-leer="no">INFO</span>
           </div>
-          <p class="ficha-dice">The pool holds $2.80M.</p>
+          <p class="ficha-dice">Your exit is 0.05% of the pool. It fits.</p>
           <div class="ficha-src">
             <span class="mono ruta" data-leer="no">/networks/{network}/pools/multi/{addresses}</span>
             <span class="mono campos" data-leer="no">reserve_in_usd</span>
           </div>
-        </div>
-        <div class="ficha" data-in="48" data-out="60">
-          <div class="ficha-cab">
-            <span class="pip" style="background:var(--apagado)"></span>
-            <span class="mono nivel" style="color:var(--apagado)" data-leer="no">INFO</span>
-          </div>
-          <p class="ficha-dice">The pool is 213 days old.</p>
-          <div class="ficha-src">
-            <span class="mono ruta" data-leer="no">/networks/{network}/pools/multi/{addresses}</span>
-            <span class="mono campos" data-leer="no">pool_created_at</span>
-          </div>
         </div></div>
     <div class="pie">
-      <p class="falta" data-in="54">Two more findings need an Analyst key: liquidity was pulled, holdings are concentrated.</p>
-      <span class="atrib mono" data-in="37" data-leer="no">On-chain data provided by GeckoTerminal<br>2026-12-07 18:10 UTC</span>
+      <p class="falta" data-in="48">One more check is not covered on this DEX: liquidity removals.</p>
+      <span class="atrib mono" data-in="31" data-leer="no">Powered by Coingecko API<br>2026-12-15 05:12 UTC</span>
     </div>
   </section>
 
   <!-- D · 60–94 · el flujo de billetera, que es el requisito -->
-  <section class="mf-scene" data-in="60" data-out="94">
+  <section class="mf-scene" data-in="54" data-out="88">
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     
-      <div class="hueco">
-        <div class="hueco-marco">
-          <span class="hueco-tag mono" data-leer="no">PHONE CAPTURE</span>
-          <span class="hueco-toma mono" data-leer="no">shots 3–4</span>
-          <span class="hueco-que" data-leer="no">Seeker Connect, then signing the watchlist</span>
+      <div class="tel">
+        <div class="tel-z" data-t0="54" data-dur="34" data-zoom-kf='[[0,1,0,10],[4.6,1,0,10],[5.3,1.55,0,10],[8,1.55,0,10],[8.6,1,0,10],[12.2,1,0,3],[12.9,1.6,0,3],[15.4,1.6,0,3],[16,1,0,3],[23.4,1,0,94],[24,1.5,0,94],[25.4,1.5,0,94],[26,1,0,94],[27.7,1,0,10],[28.3,1.5,0,10],[31.4,1.5,0,10],[32,1,0,88],[32.6,1.5,0,88],[34,1.5,0,88]]'>
+          <video id="v-d" src="clips/d.mp4" data-start="54" data-duration="34"
+                 data-track-index="1" muted playsinline></video>
         </div>
       </div>
     <div class="col">
-      <p class="rot" data-in="63">The wallet is empty. Nothing moves.</p>
-      <p class="sub" data-in="66">The server builds the message, the phone signs it, and the server
+      <p class="rot"><span class="w" data-in="56.50">The</span> <span class="w" data-in="56.58">wallet</span> <span class="w" data-in="56.65">is</span> <span class="w" data-in="56.73">empty.</span></p>
+      <p class="rot"><span class="marca" data-marca="58.2"><span class="w" data-in="57.40">Nothing</span> <span class="w" data-in="57.48">moves.</span></span></p>
+      <p class="sub" data-in="61">The server builds the message, the phone signs it, and the server
          checks it against the key that signed. What it keeps is a public key and the pools it
          watches.</p>
     </div>
   </section>
 
   <!-- E · 94–124 · el aviso -->
-  <section class="mf-scene" data-in="94" data-out="124">
+  <section class="mf-scene" data-in="88" data-out="114">
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     
-      <div class="hueco">
-        <div class="hueco-marco">
-          <span class="hueco-tag mono" data-leer="no">PHONE CAPTURE</span>
-          <span class="hueco-toma mono" data-leer="no">shots 5–6</span>
-          <span class="hueco-que" data-leer="no">the alert arrives, and opens the pool</span>
+      <div class="tel">
+        <div class="tel-z" data-t0="88" data-dur="26" data-zoom-kf='[[0,1,0,3],[0.6,1,0,3],[1.2,1.6,0,3],[4.4,1.6,0,3],[5,1,0,30],[6.2,1,0,30],[6.9,1.5,0,30],[16.4,1.5,0,30],[17.2,1,0,30],[26,1.04,0,30]]'>
+          <video id="v-e" src="clips/e.mp4" data-start="88" data-duration="26"
+                 data-track-index="1" muted playsinline></video>
         </div>
       </div>
     <div class="col">
-      <p class="rot" data-in="96">Signing starts the watch. The first check runs immediately.</p>
-      <p class="sub" data-in="108">After that, about every 30 minutes — Android decides exactly when —
+      <p class="rot"><span class="w" data-in="89.60">Signing</span> <span class="w" data-in="89.67">starts</span> <span class="w" data-in="89.75">the</span> <span class="w" data-in="89.82">watch.</span></p>
+      <p class="rot"><span class="w" data-in="90.60">The</span> <span class="w" data-in="90.67">first</span> <span class="w" data-in="90.75">check</span> <span class="w" data-in="90.82">runs</span> <span class="marca" data-marca="91.6"><span class="w" data-in="90.90">immediately.</span></span></p>
+      <p class="sub" data-in="101">After that, about every 30 minutes — Android decides exactly when —
          and it only speaks up when something got worse. What it already told you, it does not
          repeat.</p>
     </div>
   </section>
 
   <!-- F · 124–148 · los límites, de frente -->
-  <section class="mf-scene" data-in="124" data-out="148">
+  <section class="mf-scene" data-in="114" data-out="138">
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     <div class="lim">
-      <h2 data-in="125.5">Liquidity events exist for PumpSwap and Meteora DAMM v2 only.</h2>
-      <p class="nota" data-in="129">That is the API's limit, not a shortcut: 15 of today's
+      <h2><span class="w" data-in="115.20">Liquidity</span> <span class="w" data-in="115.26">events</span> <span class="w" data-in="115.32">exist</span> <span class="w" data-in="115.38">for</span> <span class="w" data-in="115.44">PumpSwap</span> <span class="w" data-in="115.50">and</span> <span class="w" data-in="115.56">Meteora</span> <span class="w" data-in="115.62">DAMM</span> <span class="w" data-in="115.68">v2</span> <span class="marca" data-marca="116.4"><span class="w" data-in="115.80">only.</span></span></h2>
+      <p class="nota" data-in="119">That is the API's limit, not a shortcut: <span data-cifra="13,119.4,0.9,0">0</span> of today's
          20 trending Solana pools are on a DEX it covers. The app says so on the pool
          it cannot read, instead of leaving a gap.</p>
       <div class="nos">
-        <span class="no" data-in="136">No swap</span>
-        <span class="no" data-in="136.6">No custody</span>
-        <span class="no" data-in="137.2">No advice</span>
+        <span class="no" data-golpe="126,0.5,0">No swap</span>
+        <span class="no" data-golpe="126.6,0.5,0">No custody</span>
+        <span class="no" data-golpe="127.2,0.5,0">No advice</span>
       </div>
     </div>
   </section>
 
   <!-- G · 148–166 · se corre desde el README -->
-  <section class="mf-scene" data-in="148" data-out="166">
+  <section class="mf-scene" data-in="138" data-out="156">
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     <div class="term">
-      <div class="l mono" data-in="149"><span class="p">$</span> <span class="c">git clone https://github.com/odiseo159-beep/la-salida</span></div>
-      <div class="l mono" data-in="150.6"><span class="p">$</span> <span class="c">cd la-salida/proxy &amp;&amp; node src/server.js</span></div>
-      <div class="l mono o" data-in="151.04999999999998" data-leer="no">La Salida proxy listening on 0.0.0.0:8787</div>
-      <div class="l mono o" data-in="151.49999999999997" data-leer="no">data source: geckoterminal_publica</div>
-      <div class="l mono o" data-in="151.94999999999996" data-leer="no">Analyst key: no (public data mode)</div>
-      <div class="l mono o" data-in="152.39999999999995" data-leer="no">[poller] off (POLLER_MINUTOS is not set)</div>
-      <div class="l mono" data-in="153.89999999999995"><span class="p">$</span> <span class="c">curl localhost:8787/v1/lista</span></div>
-      <div class="l mono o" data-in="155.19999999999996" data-leer="no">{"fuente":"trending","pools":[{"pool":{"address":"2SsqUyn6b56CVFYPuntD7Yjz ...</div></div>
-    <p class="termcap" data-in="159">Clone it. Two commands. No npm install.</p>
+      <div class="l mono" data-in="139"><span class="p">$</span> <span class="c">git clone https://github.com/odiseo159-beep/la-salida</span></div>
+      <div class="l mono" data-in="140.6"><span class="p">$</span> <span class="c">cd la-salida/proxy &amp;&amp; node src/server.js</span></div>
+      <div class="l mono o" data-in="141.04999999999998" data-leer="no">KYWO proxy listening on 0.0.0.0:8787</div>
+      <div class="l mono o" data-in="141.49999999999997" data-leer="no">data source: geckoterminal_publica</div>
+      <div class="l mono o" data-in="141.94999999999996" data-leer="no">Analyst key: no (public data mode)</div>
+      <div class="l mono o" data-in="142.39999999999995" data-leer="no">[poller] off (POLLER_MINUTOS is not set)</div>
+      <div class="l mono" data-in="143.89999999999995"><span class="p">$</span> <span class="c">curl localhost:8787/v1/lista</span></div>
+      <div class="l mono o" data-in="145.19999999999996" data-leer="no">{"fuente":"trending","pools":[{"pool":{"address":"FVGTd1d9B14Pru6siQvPaHtA ...</div></div>
+    <p class="termcap"><span class="w" data-in="148.60">Clone</span> <span class="w" data-in="148.69">it.</span> <span class="w" data-in="148.78">Two</span> <span class="w" data-in="148.87">commands.</span> <span class="marca" data-marca="149.9"><span class="w" data-in="149.20">No</span> <span class="w" data-in="149.29">npm</span> <span class="w" data-in="149.38">install.</span></span></p>
   </section>
 
   <!-- H · 166–175 · cierre -->
-  <section class="mf-scene" data-in="166" data-out="175">
+  <section class="mf-scene" data-in="156" data-out="165">
+    <canvas class="fondo" width="1920" height="1080" aria-hidden="true"></canvas>
     <div class="fin">
-      <h2 data-in="166.8">La Salida</h2>
-      <p class="donde mono" data-in="167.6" data-leer="no">github.com/odiseo159-beep/la-salida</p>
-      <p class="apk" data-in="168.4">Installable APK in Releases</p>
-      <span class="atrib-fin mono" data-in="168.4" data-leer="no">On-chain data provided by GeckoTerminal</span>
+      <svg id="logo-h" data-t0="156.3" viewBox="0 0 100 100" aria-hidden="true">
+        <rect class="lr" width="100" height="100" rx="22" fill="#171715" opacity="0"/>
+        <polygon class="ln" points="77,22 51,50 77,78" fill="#F5C943" opacity="0"/>
+        <polygon class="lb" points="25,22 42,22 42,78 25,78" fill="#FFFFFF" opacity="0"/>
+        <polygon class="lp" points="51,22 77,22 51,50 77,78 51,78" fill="#FFFFFF" opacity="0"/>
+      </svg>
+      <h2 data-in="157.2">KYWO</h2>
+      <p class="lema" data-in="157.6">Know your way out</p>
+      <p class="donde mono" data-in="158" data-leer="no">github.com/odiseo159-beep/la-salida</p>
+      <p class="apk" data-in="158.6">Installable APK in Releases</p>
+      <span class="atrib-fin mono" data-in="158.6" data-leer="no">Powered by Coingecko API</span>
     </div>
   </section>
 </div>
+<script>window.KYWO_FONDO = {"pools":[{"r":103026.2812,"nivel":"info","hi":0},{"r":184670.4015,"nivel":"alarma","hi":0},{"r":152944.7304,"nivel":"info","hi":0},{"r":267648.0557,"nivel":"info","hi":0},{"r":913785.7936,"nivel":"alarma","hi":0},{"r":141092.3261,"nivel":"atencion","hi":0},{"r":100507.7136,"nivel":"info","hi":0},{"r":26322.669,"nivel":"atencion","hi":0},{"r":71383.4808,"nivel":"atencion","hi":0},{"r":215709.7564,"nivel":"info","hi":0},{"r":470891.0956,"nivel":"alarma","hi":0},{"r":3061318.6544,"nivel":"alarma","hi":0},{"r":242861.2882,"nivel":"atencion","hi":0},{"r":101958.3649,"nivel":"atencion","hi":0},{"r":48984.8068,"nivel":"info","hi":0},{"r":164808.3198,"nivel":"atencion","hi":0},{"r":2141497.9499,"nivel":"alarma","hi":1},{"r":27833.7492,"nivel":"atencion","hi":0},{"r":55730.9617,"nivel":"info","hi":0},{"r":454596.2256,"nivel":"alarma","hi":0}],"a2":[3.8,7.6],"a3":[7.6,12],"fuerte":14};</script>
+<script>
+/* efectos.js · lo que el motor no trae, como función pura del tiempo.
+ *
+ * MF.run llama a KYWO_FX(t) en cada cuadro. Nada aquí usa transiciones CSS ni timers:
+ * el render pide cuadros en cualquier orden y cada uno tiene que salir igual.
+ *
+ *   [data-zoom-kf='[[t,escala,ox%,oy%],...]'][data-t0]   acercamiento al teléfono entero (y su .col se corre)
+ *   [data-marca="t"]                    subrayado amarillo que se barre desde t
+ *   [data-cifra="hasta,in,dur,dec"]     cifra que cuenta hasta su valor (+ data-suf)
+ *   [data-golpe="in,dur,escala0"]       entra desde escala0 hasta 1, sin rebote
+ *   [data-hasta="t"]                    visible hasta t, después corte seco
+ *   svg#logo-h[data-t0]                 el logo se arma: fondo, barra, pieza y la muesca al final
+ *   canvas.fondo                        el fondo: los pools de la lista como haces de fibras (window.KYWO_FONDO)
+ */
+(function () {
+  "use strict";
+  const c01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+  const eio3 = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+  const eoExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const nums = (s) => String(s).split(",").map(Number);
+
+  const zooms = $$("[data-zoom-kf]").map((el) => ({ el, tel: el.parentNode, col: el.parentNode.parentNode.querySelector(".col"), t0: +el.dataset.t0, dur: +el.dataset.dur, kf: JSON.parse(el.dataset.zoomKf) }));
+  const marcas = $$("[data-marca]").map((el) => ({ el, t0: +el.dataset.marca }));
+  const cifras = $$("[data-cifra]").map((el) => {
+    const [to, a, d, dec] = nums(el.dataset.cifra);
+    return { el, to, a, d, dec: dec || 0, suf: el.dataset.suf || "" };
+  });
+  const golpes = $$("[data-golpe]").map((el) => {
+    const [a, d, s0] = nums(el.dataset.golpe);
+    return { el, a, d, s0 };
+  });
+  const cortes = $$("[data-hasta]").map((el) => ({ el, h: +el.dataset.hasta }));
+  const logo = document.getElementById("logo-h");
+
+  // ── el fondo ─────────────────────────────────────────────────────
+  // Cada pool de la lista es un haz de fibras que corre hacia una salida fuera del cuadro, a la
+  // derecha. Más liquidez, más fibras. El color es su nivel (gris, azul, rojo), muy tenue.
+  // Por los pools en alarma corren partículas hacia la salida: vendedores yéndose.
+  const F = window.KYWO_FONDO || { pools: [] };
+  const RGB = { alarma: "180,58,54", atencion: "47,104,183", info: "95,94,87" };
+  const W = 1920, H = 1080, GX = 2080, GY = 700;  // la salida, abajo de la cifra de la apertura
+  const lienzos = $$("canvas.fondo").map((c) => ({ c, g: c.getContext("2d"), sc: c.parentNode }));
+  const azar = (k) => { const x = Math.sin(k * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  const fibras = [];
+  F.pools.forEach((p, i) => {
+    const n = Math.max(3, Math.min(9, Math.round((Math.log10(Math.max(p.r, 1e4)) - 4) * 3) + 3));
+    const y0 = -80 + ((i + 0.5) / F.pools.length) * (H + 160);
+    // un haz comparte su onda: así cada pool se lee como una cinta y no como hilos sueltos
+    const fase = azar(i * 13) * 6.283, amp = 14 + azar(i * 7) * 18, lam = 760 + azar(i * 5) * 520;
+    for (let j = 0; j < n; j++) {
+      fibras.push({ p, i, j, n, y0: y0 + (j - (n - 1) / 2) * 4.5, fase: fase + j * 0.09,
+                    amp: amp * (1 + (j - (n - 1) / 2) * 0.03), lam });
+    }
+  });
+  const suave = (u) => u * u * (3 - 2 * u);
+  const ventana = (t, a, b, f) => c01((t - a) / f) * (1 - c01((t - b) / f));
+  function yEn(f, x, t, cintura) {
+    const u = Math.pow(c01(x / GX), 1.35), s = suave(u);
+    const yE = GY + ((f.i + 0.5) / F.pools.length - 0.5) * 2 * cintura + (f.j - (f.n - 1) / 2) * 1.2;
+    return f.y0 + (yE - f.y0) * s + f.amp * (1 - s) * Math.sin((x / f.lam) * 6.283 - t * 0.55 + f.fase);
+  }
+  function fondo(g, t) {
+    g.clearRect(0, 0, W, H);
+    const fuerza = 1 - 0.45 * c01((t - F.fuerte) / 1.2);                 // la apertura, más presente
+    const angosto = F.a2 ? ventana(t, F.a2[0], F.a2[1], 0.9) : 0;         // «thin pool»: se estrecha
+    const enciende = F.a3 ? ventana(t, F.a3[0] + 0.3, F.a3[1], 0.6) : 0;  // el pool del inserto
+    const cintura = 150 - 105 * angosto;
+    g.lineCap = "round";
+    for (const f of fibras) {
+      const base = f.p.nivel === "alarma" ? 0.17 : f.p.nivel === "atencion" ? 0.14 : 0.11;
+      const hi = f.p.hi ? enciende : 0;
+      const resto = 1 - 0.6 * enciende * (1 - f.p.hi);
+      g.strokeStyle = "rgba(" + RGB[f.p.nivel] + "," + ((base + 0.2 * hi) * fuerza * resto).toFixed(3) + ")";
+      g.lineWidth = 1 + 0.4 * hi;
+      g.beginPath();
+      for (let x = -20; x <= W + 40; x += 24) {
+        const y = yEn(f, x, t, cintura);
+        if (x === -20) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.stroke();
+      if (f.p.nivel === "alarma" && f.j % 2 === 0) {
+        g.fillStyle = "rgba(" + RGB.alarma + "," + ((0.42 + 0.4 * hi) * fuerza * resto).toFixed(3) + ")";
+        for (let k = 0; k < 2; k++) {
+          const vel = 110 + azar(f.i * 31 + f.j * 7 + k) * 70;
+          const x = ((t * vel + azar(f.i * 17 + f.j + k * 5) * (W + 200)) % (W + 200)) - 100;
+          const y = yEn(f, x, t, cintura);
+          g.beginPath(); g.arc(x, y, 2.4, 0, 6.283); g.fill();
+        }
+      }
+    }
+  }
+
+  function enZoom(kf, t) {
+    if (t <= kf[0][0]) return kf[0];
+    for (let i = 0; i < kf.length - 1; i++) {
+      const a = kf[i], b = kf[i + 1];
+      if (t <= b[0]) {
+        const p = eio3(c01((t - a[0]) / (b[0] - a[0])));
+        return [t, a[1] + (b[1] - a[1]) * p, a[2] + (b[2] - a[2]) * p, a[3] + (b[3] - a[3]) * p];
+      }
+    }
+    return kf[kf.length - 1];
+  }
+
+  const escalar = (el, cx, cy, s) =>
+    el.setAttribute("transform", `translate(${cx},${cy}) scale(${s.toFixed(4)}) translate(${-cx},${-cy})`);
+
+  window.KYWO_FX = function (t) {
+    for (const l of lienzos) if (l.sc.style.visibility !== "hidden") fondo(l.g, t);
+    for (const z of zooms) {
+      const k = enZoom(z.kf, t - z.t0);
+      z.tel.style.transformOrigin = `${k[2].toFixed(2)}% ${k[3].toFixed(2)}%`;
+      z.tel.style.transform = `scale(${k[1].toFixed(4)})`;
+      // lo que crece el marco hacia la derecha es lo que se corre el texto que lo acompaña
+      if (z.col) z.col.style.transform = `translateX(${((k[1] - 1) * z.tel.offsetWidth * (1 - k[2] / 100)).toFixed(2)}px)`;
+      // HyperFrames deja el <video> en visibility:visible aunque su escena esté oculta:
+      // la opacidad sí la hereda, así que el teléfono se apaga fuera de su tramo.
+      const dentro = t >= z.t0 && t < z.t0 + z.dur + 0.25;
+      z.tel.style.opacity = dentro ? "1" : "0";
+    }
+    for (const m of marcas) {
+      const p = eoExpo(c01((t - m.t0) / 0.55));
+      m.el.style.backgroundSize = `${(p * 100).toFixed(2)}% 0.34em`;
+    }
+    for (const c of cifras) {
+      const p = eoExpo(c01((t - c.a) / c.d));
+      const v = (c.to * p).toFixed(c.dec) + c.suf;
+      if (c.el.textContent !== v) c.el.textContent = v;
+    }
+    for (const g of golpes) {
+      const p = eoExpo(c01((t - g.a) / g.d));
+      g.el.style.transform = `scale(${(g.s0 + (1 - g.s0) * p).toFixed(4)})`;
+    }
+    for (const c of cortes) c.el.style.opacity = t < c.h ? "1" : "0";
+
+    if (logo) {
+      const t0 = +logo.dataset.t0;
+      const pr = eoExpo(c01((t - t0) / 0.45));
+      const pb = eoExpo(c01((t - t0 - 0.2) / 0.55));
+      const pp = eoExpo(c01((t - t0 - 0.35) / 0.55));
+      const pn = eoExpo(c01((t - t0 - 0.8) / 0.45));
+      const r = logo.querySelector(".lr"), b = logo.querySelector(".lb"), q = logo.querySelector(".lp"), n = logo.querySelector(".ln");
+      escalar(r, 50, 50, 0.6 + 0.4 * pr); r.style.opacity = pr;
+      b.setAttribute("transform", `translate(${(-30 * (1 - pb)).toFixed(2)},0)`); b.style.opacity = pb;
+      q.setAttribute("transform", `translate(${(30 * (1 - pp)).toFixed(2)},0)`); q.style.opacity = pp;
+      escalar(n, 64, 50, pn); n.style.opacity = pn > 0 ? 1 : 0;
+    }
+  };
+})();
+
+</script>
 <script>
 window.__timelines = window.__timelines || {};
-window.__timelines["main"] = MF.run({ id: "main" });
+window.__timelines["main"] = MF.run({ id: "main", frame: (t) => window.KYWO_FX && window.KYWO_FX(t) });
 </script>
 </body>
 </html>

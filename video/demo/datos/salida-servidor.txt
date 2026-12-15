@@ -1,4 +1,4 @@
-La Salida proxy listening on 0.0.0.0:8787
+KYWO proxy listening on 0.0.0.0:8787
 data source: geckoterminal_publica
 Analyst key: no (public data mode)
 [poller] off (POLLER_MINUTOS is not set)
