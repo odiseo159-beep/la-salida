@@ -99,8 +99,10 @@ try {
     comprobar(`every watched pool has ${campo}`, tiene(vig.pools?.[0], campo));
   }
   comprobar(
-    "the watch says what it did not look at, instead of keeping quiet",
-    (vig.pools?.[0]?.faltantes ?? []).some((f) => f.razon === "no_en_lote"),
+    "every pool accounts for concentration: read, or listed as missing",
+    [...lista.pools, ...(vig.pools ?? [])].every((p) =>
+      [...p.hallazgos, ...p.faltantes].some((x) => x.id === "concentracion"),
+    ),
   );
 
   // ---- /v1/exit: la lectura completa de un pool ----

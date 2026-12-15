@@ -72,10 +72,24 @@ class Memoria(contexto: Context) {
          * fuera a proposito: "el pool tiene 218 dias" aparece y desaparece
          * segun el redondeo, y no es motivo para despertarte.
          */
-        fun aVisto(estado: EstadoVigilado) = Visto(
-            nivel = estado.nivel,
-            hallazgos = estado.hallazgos.filter { it.nivel != Nivel.INFO }.map { it.id }.toSet(),
-        )
+        fun aVisto(estado: EstadoVigilado, antes: Visto? = null): Visto {
+            val hallazgos =
+                estado.hallazgos.filter { it.nivel != Nivel.INFO }.map { it.id }.toSet()
+            // Lo que la vez pasada estaba y esta vez NO SE PUDO MIRAR sigue en
+            // pie: que una consulta no responda no es que el pool mejorara. Sin
+            // esto, el mismo problema de siempre volveria a avisar como si fuera
+            // nuevo en cuanto la consulta respondiera otra vez.
+            val sinMirar = estado.faltantes.map { it.id }.toSet()
+            val heredados = antes?.hallazgos.orEmpty().intersect(sinMirar)
+            return Visto(
+                nivel = if (antes != null && heredados.isNotEmpty()) {
+                    maxOf(estado.nivel, antes.nivel)
+                } else {
+                    estado.nivel
+                },
+                hallazgos = hallazgos + heredados,
+            )
+        }
 
         /**
          * Por que avisar de este pool, o null si no hay por que.

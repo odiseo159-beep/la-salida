@@ -343,15 +343,33 @@ export function soloBilleteras(holders, pools = []) {
  * sigue con el pool que se está mirando, que es el que más pesa.
  */
 export async function mayoresBilleteras(network, tokenAddress, poolAddress) {
-  const [r, otros] = await Promise.all([
-    topHolders(network, tokenAddress),
-    hasKey
-      ? tokenPools(network, tokenAddress).then((ps) => ps.map((p) => p.poolAddress), () => [])
-      : [],
-  ]);
+  const r = await topHolders(network, tokenAddress);
+  // En orden y no a la vez: de un token recién creado no hay holders, y así no
+  // se gasta la segunda llamada en él. La lista pide esto por cada fila.
   if (r.unavailable) return r;
+  const otros = await direccionesDePools(network, tokenAddress);
   const holders = soloBilleteras(r.holders, [poolAddress, ...otros]);
   return holders.length ? { holders } : { unavailable: "sin_datos", holders: [] };
+}
+
+/**
+ * Qué pools tiene un token, solo las direcciones, recordadas 15 minutos.
+ *
+ * Con memoria aparte de la de `tokenPools`: las direcciones casi no cambian,
+ * pero esa misma respuesta trae la reserva y el volumen, que sí, y alargarle la
+ * vida le mostraría a alguien una reserva de hace un cuarto de hora.
+ */
+async function direccionesDePools(network, tokenAddress) {
+  const clave = `direcciones:${network}:${tokenAddress}`;
+  const guardadas = cacheGet(clave);
+  if (guardadas) return guardadas;
+  try {
+    const direcciones = (await tokenPools(network, tokenAddress)).map((p) => p.poolAddress);
+    cacheSet(clave, direcciones, 900);
+    return direcciones;
+  } catch {
+    return [];
+  }
 }
 
 /**

@@ -2,6 +2,7 @@ package com.la_salida
 
 import com.la_salida.aviso.Memoria
 import com.la_salida.datos.EstadoVigilado
+import com.la_salida.datos.Faltante
 import com.la_salida.datos.HallazgoBreve
 import com.la_salida.datos.Nivel
 import com.la_salida.datos.RazonDeAviso
@@ -27,12 +28,13 @@ class AvisoTest {
         nivel: Nivel,
         vararg hallazgos: Pair<String, Nivel>,
         nombre: String = "ACR / SOL",
+        faltantes: List<Faltante> = emptyList(),
     ) = EstadoVigilado(
         direccion = "Pool1111111111111111111111111111",
         nombre = nombre,
         nivel = nivel,
         hallazgos = hallazgos.map { HallazgoBreve(it.first, it.second) },
-        faltantes = emptyList(),
+        faltantes = faltantes,
     )
 
     // ---------- cuándo avisar ----------
@@ -47,6 +49,31 @@ class AvisoTest {
     fun `la primera revision se calla si no hay nada`() {
         val ahora = Memoria.aVisto(estado(Nivel.INFO, "edad_del_pool" to Nivel.INFO))
         assertNull(Memoria.razonParaAvisar(null, ahora))
+    }
+
+    @Test
+    fun `una consulta que no respondio no hace avisar dos veces de lo mismo`() {
+        val concentrado = estado(Nivel.ATENCION, "concentracion" to Nivel.ATENCION)
+        val primera = Memoria.aVisto(concentrado)
+        val sinRespuesta = Memoria.aVisto(
+            estado(Nivel.INFO, faltantes = listOf(Faltante("concentracion", "no_respondio"))),
+            primera,
+        )
+        assertNull(Memoria.razonParaAvisar(primera, sinRespuesta))
+        assertNull(Memoria.razonParaAvisar(sinRespuesta, Memoria.aVisto(concentrado, sinRespuesta)))
+    }
+
+    @Test
+    fun `si se miro y ya no esta, se olvida, y volver a verlo si avisa`() {
+        val concentrado = estado(Nivel.ATENCION, "concentracion" to Nivel.ATENCION)
+        val mejoro = Memoria.aVisto(
+            estado(Nivel.INFO, "concentracion" to Nivel.INFO),
+            Memoria.aVisto(concentrado),
+        )
+        assertEquals(
+            RazonDeAviso.SUBIO_DE_NIVEL,
+            Memoria.razonParaAvisar(mejoro, Memoria.aVisto(concentrado, mejoro)),
+        )
     }
 
     @Test

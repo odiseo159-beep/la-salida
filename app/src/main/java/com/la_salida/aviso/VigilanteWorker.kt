@@ -48,8 +48,8 @@ class VigilanteWorker(
         val sinAvisar = mutableListOf<Pair<String, Memoria.Visto>>()
         for (estado in estados) {
             if (estado.direccion.isEmpty()) continue
-            val ahora = Memoria.aVisto(estado)
             val antes = memoria.visto(estado.direccion)
+            val ahora = Memoria.aVisto(estado, antes)
             val razon = Memoria.razonParaAvisar(antes, ahora)
             if (razon == null) {
                 // Se guarda aunque no se avise: lo que importa es que la

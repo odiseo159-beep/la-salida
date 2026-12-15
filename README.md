@@ -187,12 +187,13 @@ was pulled", which is the hardest evidence the product has — it arrives with t
 transaction hash and the wallet that pulled it. CoinGecko does not publish the per-plan
 rate limit in the docs (it is on the pricing page), so the cap is conservative.
 
-Concentration stays out of the batch always, and not to save calls: `top_holders` has no
-history, so in a periodic check it can never say "it changed", which is the only thing
-that would justify waking somebody up. It is fetched when you open the pool.
+**Concentration** is read for every row too, up to `HOLDERS_MAXIMOS_EN_LOTE`. It used to be
+left for the detail screen, and the list said "no signals" about pools that turned out to be
+at watch level once opened. It is at most two calls per token every 15 minutes, and neither
+signal can hold the list for more than 6 seconds: past that, the row says it is missing.
 
 Nothing is hidden: every pool comes back with a `faltantes` entry saying what was not
-looked at and why — `no_en_lote`, or `dex_no_cubierto` when we know without asking.
+looked at and why — `no_en_lote`, `sin_datos`, `no_respondio`, or `dex_no_cubierto` when we know without asking.
 
 ### 2. The poller
 
@@ -247,6 +248,7 @@ Variables to set on the service:
 | `POLLER_MINUTOS` | `30` | how often to photograph; `0` turns it off |
 | `LIMITE_POR_MINUTO` | `60` | the default; the per-IP brake |
 | `EVENTOS_MAXIMOS_EN_LOTE` | `10` | how many pools per batch may fetch liquidity events; `0` turns it off |
+| `HOLDERS_MAXIMOS_EN_LOTE` | `50` | how many pools per batch may read their concentration |
 
 **A volume mounted at `/data` is required.**
 
@@ -411,7 +413,7 @@ the kind that do not write themselves: that the list does not come back all at o
 that no `fuente` string carries Spanish prose, and that a 404 and a 400 each come back with
 an error id — the path only taken once something has already gone wrong.
 
-**The JVM tests** (55 of them) cover the decision to notify and the text the screen shows, including the history's sentences and the one case the key contracts cannot see: a boolean or a key that arrives as text.
+**The JVM tests** (57 of them) cover the decision to notify and the text the screen shows, including the history's sentences and the one case the key contracts cannot see: a boolean or a key that arrives as text.
 Five check that the alert **does not** notify. Eight cover what a person sees when something
 fails: that every error id has a sentence in both languages, that the English one carries no
 Spanish, that no sentence is identical in the two languages, and that an id nobody wrote is

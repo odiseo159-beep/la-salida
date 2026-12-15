@@ -11,10 +11,10 @@
 //
 // Qué se mira y qué no. Todo lo que sale de /pools/multi —la reserva, quién está
 // vendiendo, si el pool se apagó, la edad— se mira, porque viene en esa única
-// llamada. Los eventos de liquidez y la concentración NO: cada uno es una
-// llamada por pool. No se omiten en silencio: cada pool devuelve su lista de
-// faltantes diciendo que en el lote no se miraron, y la pantalla de detalle
-// —que lee un pool solo— sí los mira.
+// llamada. Los eventos de liquidez y la concentración son una llamada POR POOL:
+// con llave se piden en una segunda pasada, con un tope y con un plazo. Lo que
+// no alcance no se omite en silencio: cada pool devuelve su lista de faltantes,
+// y la pantalla de detalle —que lee un pool solo— sí lo mira.
 //
 // La app es la que decide si avisar. Este módulo no sabe qué viste la última
 // vez, y no debería: guardar eso por billetera sería guardar el historial de
@@ -43,6 +43,33 @@ const DEX_SIN_EVENTOS = { unavailable: "dex_no_cubierto" };
  */
 const EVENTOS_MAXIMOS = Number(process.env.EVENTOS_MAXIMOS_EN_LOTE || 10);
 
+/**
+ * Cuántos pools del lote piden su concentración.
+ *
+ * Antes era cero, con el argumento de que sin historia no puede decir "cambió".
+ * Pero la lista decía "sin señales" de un pool que al abrirlo estaba en
+ * atención, y eso es peor que gastar las llamadas. Alcanza para el lote más
+ * grande, y CoinGecko se consulta una vez cada 15 minutos por token.
+ */
+const HOLDERS_MAXIMOS = Number(process.env.HOLDERS_MAXIMOS_EN_LOTE || 50);
+
+/**
+ * Cuánto puede hacer esperar a la lista una señal por pool. Pasado el plazo se
+ * manda lo que haya y se dice que faltó; la llamada sigue y deja la respuesta en
+ * memoria para la próxima vez.
+ */
+const PLAZO_MS = 6000;
+
+function conPlazo(promesa) {
+  let reloj;
+  const tarde = new Promise((listo) => {
+    reloj = setTimeout(() => listo({ unavailable: "no_respondio" }), PLAZO_MS);
+  });
+  return Promise.race([promesa.catch(() => ({ unavailable: "no_respondio" })), tarde]).finally(() =>
+    clearTimeout(reloj),
+  );
+}
+
 /** Orden de gravedad, para gastar las llamadas donde importan. */
 const GRAVEDAD = { alarma: 2, atencion: 1, info: 0 };
 
@@ -55,17 +82,13 @@ const GRAVEDAD = { alarma: 2, atencion: 1, info: 0 };
  * persona abre el pool. Así veinte pools siguen siendo una respuesta pequeña,
  * que es lo que necesita un trabajo en segundo plano.
  */
-function breve(pool, posicionUsd, eventos = null) {
+function breve(pool, posicionUsd, eventos = null, holders = null) {
   const lectura = lecturaDeSalida(pool, {
     posicionUsd,
     eventos:
       eventos ??
       (DEX_CON_EVENTOS.has(pool.dex ?? "") ? FALTAN_EN_LOTE : DEX_SIN_EVENTOS),
-    // La concentracion se queda fuera del lote siempre. No es por ahorrar
-    // llamadas: es que no tiene historia —top_holders solo da el valor de hoy—
-    // asi que en una revision periodica no puede decir "cambio", que es lo
-    // unico que justificaria despertar a alguien. Se mira al abrir el pool.
-    holders: FALTAN_EN_LOTE,
+    holders: holders ?? FALTAN_EN_LOTE,
   });
   return {
     pool: lectura.pool,
@@ -104,48 +127,46 @@ export async function vigilar(red, pools, { posicionUsd = null } = {}) {
   });
 
   return {
-    pools: await conEventos(red, lecturas, porDireccion, posicionUsd),
+    pools: await conLlave(red, lecturas, porDireccion, posicionUsd),
     medidoEn: new Date().toISOString(),
   };
 }
 
 /**
- * Vuelve a leer, con sus eventos de liquidez, los pools que mas lo merecen.
+ * Vuelve a leer los pools con lo que da la llave: la concentración de todos y
+ * los eventos de liquidez de los que más lo merecen.
  *
  * Dos pasadas y no una porque para elegir hay que saber el nivel, y para saber
  * el nivel hay que leer. La segunda pasada no vuelve a pedir el pool: reusa el
- * que ya se trajo y solo anade los eventos.
+ * que ya se trajo.
  *
- * Sin llave no hace nada: los eventos son de plan Analyst, y el faltante que ya
- * trae cada pool lo dice.
+ * Sin llave no hace nada, y el faltante que ya trae cada pool lo dice.
  */
-async function conEventos(red, lecturas, porDireccion, posicionUsd) {
-  if (!cg.hasKey || EVENTOS_MAXIMOS <= 0) return lecturas;
+async function conLlave(red, lecturas, porDireccion, posicionUsd) {
+  if (!cg.hasKey) return lecturas;
 
-  const elegidos = lecturas
-    .filter((l) => {
-      const pool = porDireccion.get(l.pool?.address);
-      return pool && DEX_CON_EVENTOS.has(pool.dex ?? "");
-    })
-    // Los que ya estan gritando primero: si vigilas veinte pools y tres estan
-    // en alarma, es en esos tres donde "retiraron liquidez" cambia tu decision.
+  // Los que ya estan gritando primero: si vigilas veinte pools y tres estan en
+  // alarma, es en esos tres donde "retiraron liquidez" cambia tu decision.
+  const porGravedad = lecturas
+    .filter((l) => porDireccion.has(l.pool?.address))
     .sort((a, b) => (GRAVEDAD[b.nivel] ?? 0) - (GRAVEDAD[a.nivel] ?? 0))
-    .slice(0, EVENTOS_MAXIMOS);
-
-  if (!elegidos.length) return lecturas;
+    .map((l) => porDireccion.get(l.pool.address));
+  const pidenEventos = new Set(
+    porGravedad.filter((p) => DEX_CON_EVENTOS.has(p.dex ?? "")).slice(0, Math.max(0, EVENTOS_MAXIMOS)),
+  );
+  const pidenHolders = new Set(
+    porGravedad.filter((p) => p.baseToken).slice(0, Math.max(0, HOLDERS_MAXIMOS)),
+  );
 
   const desde = Date.now() - 24 * 3600 * 1000;
   const nuevas = new Map();
   await Promise.all(
-    elegidos.map(async (l) => {
-      const direccion = l.pool.address;
-      try {
-        const eventos = await cg.liquidityEvents(red, direccion, { desde });
-        nuevas.set(direccion, breve(porDireccion.get(direccion), posicionUsd, eventos));
-      } catch {
-        // Que falle un pool no debe tumbar la revision de los otros: se queda
-        // con la lectura sin eventos, que ya dice que no los pudo mirar.
-      }
+    porGravedad.map(async (pool) => {
+      const [eventos, holders] = await Promise.all([
+        pidenEventos.has(pool) ? conPlazo(cg.liquidityEvents(red, pool.poolAddress, { desde })) : null,
+        pidenHolders.has(pool) ? conPlazo(cg.mayoresBilleteras(red, pool.baseToken, pool.poolAddress)) : null,
+      ]);
+      nuevas.set(pool.poolAddress, breve(pool, posicionUsd, eventos, holders));
     }),
   );
 
@@ -178,7 +199,7 @@ export async function listaDeHoy(red, { fuente = "trending", posicionUsd = null 
   const lecturas = pools.map((p) => breve(p, posicionUsd));
   return {
     fuente,
-    pools: await conEventos(red, lecturas, porDireccion, posicionUsd),
+    pools: await conLlave(red, lecturas, porDireccion, posicionUsd),
     medidoEn: new Date().toISOString(),
   };
 }
