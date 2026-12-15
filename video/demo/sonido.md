@@ -5,7 +5,7 @@ pasas los archivos; yo los coloco en su segundo y dejo la música por debajo de 
 
 ## 1 · Música (ElevenLabs Music)
 
-Una sola pista instrumental de **2:38 (158 s)**: el corte final, con la entrada del logo (3,6 s), el bloque de Seeker y los silencios acortados. Si sale más corta, me sirve igual: la repito
+Una sola pista instrumental de **2:41 (161 s)**: el corte final, con la entrada del logo (3,6 s), el bloque de Seeker y los silencios acortados. Si sale más corta, me sirve igual: la repito
 o la corto en un compás.
 
 Prompt sugerido:
@@ -13,7 +13,7 @@ Prompt sugerido:
 > Instrumental, no vocals. Modern tech product launch, confident and tense, 118 BPM.
 > Opens sparse and tense for 7 seconds, a hard hit at 0:07, then a tight pulsing synth bass
 > and crisp electronic drums from 0:14. Builds energy through the middle, a short breakdown
-> around 1:41, a final lift and a clean ending hit at 2:29. Minimal, not cinematic, no risers
+> around 1:44, a final lift and a clean ending hit at 2:32. Minimal, not cinematic, no risers
 > that drown speech. Leaves room for a voiceover.
 
 Archivo: `musica.mp3`.
@@ -29,7 +29,7 @@ Cuatro sonidos cortos. Cada uno se repite donde dice la tabla.
 | `tic.mp3` | soft digital UI tick, subtle, single click | 0,3 s |
 | `aviso.mp3` | short phone notification chime, two notes, clean | 1 s |
 
-## 3 · Dónde cae cada uno (segundos del corte final de 2:38, con la entrada del logo)
+## 3 · Dónde cae cada uno (segundos del corte final de 2:41, con la entrada del logo)
 
 | Segundo | Sonido | Qué pasa en pantalla |
 |---|---|---|
@@ -53,9 +53,9 @@ Cuatro sonidos cortos. Cada uno se repite donde dice la tabla.
 | 102,2 | tic | aparece la tarjeta Seeker |
 | 108,9 | tic | Fake Wallet: firmar |
 | 111,9 | aviso | «SKR / USDC: alarm» |
-| 113,1 | swoosh | los límites |
-| 130,3 · 131,5 · 132,9 | tic ×3 | No swap · No custody · No advice |
-| 135,2 | swoosh | la terminal |
-| 149,1 | golpe | se arma el logo KYWO |
+| 115,7 | swoosh | los límites |
+| 132,9 · 134,1 · 135,5 | tic ×3 | No swap · No custody · No advice |
+| 137,8 | swoosh | la terminal |
+| 151,7 | golpe | se arma el logo KYWO |
 
 La voz manda: si un golpe tapa una palabra, lo bajo o lo muevo medio segundo.

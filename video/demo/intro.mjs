@@ -1,7 +1,10 @@
 // La entrada del video: el logo que se arma, centrado, antes de todo lo demás.
 //
 //   node construir.mjs && node intro.mjs
-//   npx --yes hyperframes@0.8.81 render -c intro.html -o renders/intro.mp4
+//   npx --yes hyperframes@0.8.81 render -c intro.html -o renders/intro.mp4 && rm intro.html
+//
+// intro.html se borra después de renderizar: si queda junto a index.html, hyperframes ve dos
+// composiciones raíz y el check falla.
 //
 // No es otra composición escrita a mano: toma index.html, deja solo la escena del cierre
 // (el logo que se arma) con su fondo y sus efectos, la corre al segundo 0 y le quita las

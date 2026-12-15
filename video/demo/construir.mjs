@@ -257,10 +257,14 @@ const ZOOM = {
   e: [[0, 1, 0, 3], [0.6, 1, 0, 3], [1.2, 1.6, 0, 3], [4.4, 1.6, 0, 3], [5.0, 1, 0, 30],
       [6.2, 1, 0, 30], [6.9, 1.5, 0, 30], [16.4, 1.5, 0, 30], [17.2, 1, 0, 30], [26, 1, 0, 30]],  // quieto al final: ahí corta el silencio
 };
+// Cada video sigue medio segundo más allá de su escena: la cortina de salida dura un par de
+// cuadros más que el bloque, y si el video ya terminó el teléfono se ve en blanco. Los clips
+// traen 0,6 s del último cuadro repetido para eso.
+const COLA = 0.5;
 const telefono = (clip, b) => `
       <div class="tel">
         <div class="tel-z" data-t0="${b.in}" data-dur="${b.out - b.in}" data-zoom-kf='${JSON.stringify(ZOOM[clip])}'>
-          <video id="v-${clip}" src="clips/${clip}.mp4" data-start="${b.in}" data-duration="${b.out - b.in}"
+          <video id="v-${clip}" src="clips/${clip}.mp4" data-start="${b.in}" data-duration="${b.out - b.in + COLA}"
                  data-track-index="1" muted playsinline></video>
         </div>
       </div>`;
@@ -427,8 +431,10 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
 .cab h2{font-size:64px;font-weight:700;letter-spacing:-.02em}
 .cab .pool{font-size:30px;color:var(--mute)}
 .fichas{position:absolute;left:150px;top:230px;width:1620px;display:flex;flex-direction:column;gap:20px}
-.ficha{background:var(--sup);border:1px solid var(--line);border-radius:18px;padding:20px 34px;
+.ficha{background:var(--sup);border:1px solid var(--line);border-radius:18px;padding:20px 34px 30px;
        display:flex;flex-direction:column;gap:10px}
+/* el motor les pone .mf-r a las piezas que entran, con padding-bottom:.08em, y le gana a .ficha */
+.fichas > .ficha{padding-bottom:30px}
 .ficha-cab{display:flex;align-items:center;gap:14px}
 .pip{width:15px;height:15px;border-radius:50%;flex:none}
 .nivel{font-size:25px;font-weight:700;letter-spacing:.22em}
@@ -496,7 +502,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
     <span class="atrib-esq mono" data-leer="no">${esc(atrib)}</span>
     <div class="abre">
       <div class="abre-recorte" data-golpe="${A3},0.6,1.14">
-        <video id="v-abre" src="clips/abre.mp4" data-start="${A3}" data-duration="${A4 - A3}"
+        <video id="v-abre" src="clips/abre.mp4" data-start="${A3}" data-duration="${A4 - A3 + 0.4}"
                data-track-index="2" muted playsinline></video>
       </div>
       <div class="abre-dato">
